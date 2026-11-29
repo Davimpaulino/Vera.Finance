@@ -1,6 +1,7 @@
 import { banco } from '../config/banco.js';
 import { GeoModel, IDENTIFICACAO } from './GeoModel.js';
 import { RedeModel } from './RedeModel.js';
+import { ufDasTags, ufDe, ufNoFim } from '../utils/uf.js';
 
 // Mercados de verdade perto de um ponto, pelo OpenStreetMap (API Overpass, gratuita).
 // A resposta fica guardada por 7 dias por região para não repetir a consulta a cada busca.
@@ -47,19 +48,32 @@ function endereco(tags) {
   return [rua, tags['addr:suburb'], tags['addr:city']].filter(Boolean).join(' · ');
 }
 
+// Farmácia marcada como mercado no mapa (a consulta só pede shop=supermarket e shop=wholesale, mas
+// às vezes vem uma drogaria com essa marcação): fica de fora.
+const FARMACIA = /farm[aá]cia|drogaria/i;
+const ehFarmacia = (tags, nome) =>
+  tags.amenity === 'pharmacy' ||
+  tags.healthcare === 'pharmacy' ||
+  ['chemist', 'pharmacy'].includes(tags.shop) ||
+  FARMACIA.test(nome);
+
 function paraMercado(elemento) {
   const tags = elemento.tags || {};
   const nome = tags.name || tags.brand;
-  if (!nome) return null;
+  if (!nome || ehFarmacia(tags, `${tags.name || ''} ${tags.brand || ''}`)) return null;
   const lat = elemento.lat ?? elemento.center?.lat;
   const lng = elemento.lon ?? elemento.center?.lon;
   if (lat == null || lng == null) return null;
-  const rede = RedeModel.identificar(tags.name, tags.brand);
+  // UF do próprio mercado (addr:state ou o CEP), quando o mapa tem: rede regional de outro estado
+  // não é reconhecida (veja `ufs` no RedeModel).
+  const uf = ufDasTags(tags);
+  const rede = RedeModel.identificar(tags.name, tags.brand, { uf });
   return {
     id: `osm-${elemento.type[0]}${elemento.id}`,
     nome,
     marca: tags.brand || '',
     endereco: endereco(tags),
+    ...(uf ? { uf } : {}),
     lat,
     lng,
     tipo:
@@ -120,6 +134,16 @@ export function consultaDosMercados(origem, raioKm, { forma = 'circulo', timeout
   if (forma === 'caixa')
     return `[out:json]${limites};nwr["shop"~"^(supermarket|wholesale)$"]${area};out center tags qt;`;
   return `[out:json]${limites};(nwr[shop=supermarket]${area};nwr[shop=wholesale]${area};);out center tags;`;
+}
+
+/**
+ * Tira a rede do mercado quando ela é regional e não tem loja no estado dele: o do próprio mercado
+ * (tags do mapa) ou, sem ele, o da região. Também vale para regiões guardadas antes das `ufs`.
+ */
+function semRedeDeFora(mercado, ufDaRegiao) {
+  if (!mercado.redeId) return mercado;
+  const rede = RedeModel.buscar(mercado.redeId);
+  return RedeModel.temLojaNaUf(rede, mercado.uf || ufDaRegiao) ? mercado : { ...mercado, redeId: null };
 }
 
 const segundos = ms => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
@@ -231,16 +255,21 @@ export const RegiaoModel = {
    * estiver guardado, mas o que vier do mapa não é gravado no banco nem fica na memória: pedido
    * anônimo não faz o banco nem a memória crescerem.
    *
+   * `uf` é o estado da região. Sem ele, vem do fim de `origem.cidade` ("Campinas - SP", como o app
+   * guarda a cidade do perfil e como sai do ViaCEP) ou de `origem.uf`. Rede regional (`ufs` no
+   * RedeModel) sem loja nesse estado não é reconhecida nos mercados que o mapa não diz o estado.
+   *
    * `registrar` e o plano do mapa (`esperaMs`, `esperaReservaMs`, `prazoMs`, `pausaMs`, `consulta`)
    * são do script das cidades (scripts/cobertura-das-cidades.mjs): uma linha por tentativa no
    * console e mais tempo de espera. Quem passa `esperaMs` passa o plano inteiro. O app não passa
    * nada e usa mapaDoApp(raio).
    */
-  async mercadosPerto(origem, raioKm, { guardar = true, ...mapa } = {}) {
+  async mercadosPerto(origem, raioKm, { guardar = true, uf = null, ...mapa } = {}) {
     if (!GeoModel.temCoordenadas(origem)) return [];
     // Raio em km inteiros: 5 e 5,0001 são a mesma região (e a mesma consulta ao mapa).
     const raio = Math.min(RAIO_MAXIMO_KM, Math.max(1, Math.round(Number(raioKm) || 5)));
     if (!mapa.esperaMs) mapa = { ...mapaDoApp(raio), ...mapa };
+    const ufDaRegiao = ufDe(uf) || ufNoFim(origem.cidade) || ufDe(origem.uf);
     const chave = chaveDaRegiao(origem, raio);
     let mercados = daMemoria(chave);
     if (!mercados) {
@@ -260,6 +289,7 @@ export const RegiaoModel = {
     return mercados.lista
       .map(mercado => ({ ...mercado, distanciaKm: GeoModel.distanciaKm(origem, mercado) }))
       .filter(mercado => mercado.distanciaKm <= raio)
+      .map(mercado => semRedeDeFora(mercado, ufDaRegiao))
       .sort((a, b) => a.distanciaKm - b.distanciaKm);
   },
 

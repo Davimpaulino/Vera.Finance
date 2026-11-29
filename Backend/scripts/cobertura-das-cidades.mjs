@@ -13,6 +13,8 @@
 // (sai com código 1). Os pedidos ao Nominatim saem na fila de 1 por segundo do GeoModel.
 // Cada tentativa no mapa sai numa linha (servidor, status HTTP ou erro, tempo), para saber por
 // que uma cidade falhou.
+// Rede regional (`ufs` no RedeModel) só entra na cidade se tiver loja no estado dela: "Pague Menos"
+// em Fortaleza é a rede de farmácias, e não o supermercado do interior de SP.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { rodouDireto } from '../src/utils/execucao.js';
@@ -97,6 +99,7 @@ export async function levantarCidade(
     // guardar: false — a região não vai para o banco nem fica na memória.
     mercados = await RegiaoModel.mercadosPerto(centro, raio, {
       guardar: false,
+      uf: cidade.uf,
       ...mapa,
       registrar: linha => registrar(`${cidade.nome} (${cidade.uf}), ${raio} km: ${linha}`)
     });

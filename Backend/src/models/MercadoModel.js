@@ -2,6 +2,7 @@ import { banco } from '../config/banco.js';
 import { GeoModel } from './GeoModel.js';
 import { RegiaoModel } from './RegiaoModel.js';
 import { RedeModel } from './RedeModel.js';
+import { ufNoFim } from '../utils/uf.js';
 
 const ATACADOS = /atacad|assai|assaí|makro|tenda|roldao|roldão|max atacad|fort atacad|spani/i;
 
@@ -50,7 +51,11 @@ export const MercadoModel = {
         mercados.push({
           ...daNota,
           notaId: daNota.id,
-          redeId: RedeModel.identificar(daNota.nome)?.id || null
+          // UF do endereço da nota ("…, Campinas, SP") ou, sem ela, a da cidade do perfil.
+          redeId:
+            RedeModel.identificar(daNota.nome, {
+              uf: ufNoFim(daNota.endereco) || ufNoFim(local.cidade)
+            })?.id || null
         });
     });
     mercados.sort((a, b) => a.distanciaKm - b.distanciaKm);
