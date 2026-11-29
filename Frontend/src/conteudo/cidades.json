@@ -4,107 +4,525 @@
     "nome": "São Paulo",
     "uf": "SP",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 790,
+    "redes": [
+      {
+        "id": "paodeacucar",
+        "nome": "Pão de Açúcar",
+        "tipo": "mercado",
+        "lojas": 92,
+        "distanciaKm": 1.6
+      },
+      {
+        "id": "mambo",
+        "nome": "Mambo",
+        "tipo": "mercado",
+        "lojas": 12,
+        "distanciaKm": 2.3
+      },
+      {
+        "id": "hortifruti",
+        "nome": "Hortifruti",
+        "tipo": "mercado",
+        "lojas": 9,
+        "distanciaKm": 2.7
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 9,
+        "distanciaKm": 3.4
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 18,
+        "distanciaKm": 4.1
+      },
+      {
+        "id": "oba",
+        "nome": "Oba Hortifruti",
+        "tipo": "mercado",
+        "lojas": 4,
+        "distanciaKm": 4.4
+      },
+      {
+        "id": "giga",
+        "nome": "Giga Atacado",
+        "tipo": "atacado",
+        "lojas": 4,
+        "distanciaKm": 5.3
+      },
+      {
+        "id": "zaffari",
+        "nome": "Zaffari",
+        "tipo": "mercado",
+        "lojas": 2,
+        "distanciaKm": 5.5
+      },
+      {
+        "id": "coop",
+        "nome": "Coop",
+        "tipo": "mercado",
+        "lojas": 4,
+        "distanciaKm": 12
+      },
+      {
+        "id": "tenda",
+        "nome": "Tenda Atacado",
+        "tipo": "atacado",
+        "lojas": 1,
+        "distanciaKm": 15
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "rio-de-janeiro-rj",
     "nome": "Rio de Janeiro",
     "uf": "RJ",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 336,
+    "redes": [
+      {
+        "id": "paodeacucar",
+        "nome": "Pão de Açúcar",
+        "tipo": "mercado",
+        "lojas": 17,
+        "distanciaKm": 1.2
+      },
+      {
+        "id": "prezunic",
+        "nome": "Prezunic",
+        "tipo": "mercado",
+        "lojas": 18,
+        "distanciaKm": 1.7
+      },
+      {
+        "id": "hortifruti",
+        "nome": "Hortifruti",
+        "tipo": "mercado",
+        "lojas": 15,
+        "distanciaKm": 2.7
+      },
+      {
+        "id": "zonasul",
+        "nome": "Zona Sul",
+        "tipo": "mercado",
+        "lojas": 34,
+        "distanciaKm": 3.5
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 7,
+        "distanciaKm": 4.5
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 2,
+        "distanciaKm": 8
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "brasilia-df",
     "nome": "Brasília",
     "uf": "DF",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 172,
+    "redes": [
+      {
+        "id": "paodeacucar",
+        "nome": "Pão de Açúcar",
+        "tipo": "mercado",
+        "lojas": 10,
+        "distanciaKm": 2.2
+      },
+      {
+        "id": "oba",
+        "nome": "Oba Hortifruti",
+        "tipo": "mercado",
+        "lojas": 4,
+        "distanciaKm": 2.5
+      },
+      {
+        "id": "hortifruti",
+        "nome": "Hortifruti",
+        "tipo": "mercado",
+        "lojas": 1,
+        "distanciaKm": 5
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 2,
+        "distanciaKm": 6.7
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 8,
+        "distanciaKm": 6.8
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "fortaleza-ce",
     "nome": "Fortaleza",
     "uf": "CE",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 400,
+    "redes": [
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 19,
+        "distanciaKm": 1.8
+      },
+      {
+        "id": "gbarbosa",
+        "nome": "GBarbosa",
+        "tipo": "mercado",
+        "lojas": 4,
+        "distanciaKm": 3.6
+      },
+      {
+        "id": "paodeacucar",
+        "nome": "Pão de Açúcar",
+        "tipo": "mercado",
+        "lojas": 10,
+        "distanciaKm": 5
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 2,
+        "distanciaKm": 5.2
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "salvador-ba",
     "nome": "Salvador",
     "uf": "BA",
-    "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "raioKm": 10,
+    "totalMercados": 167,
+    "redes": [
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 26,
+        "distanciaKm": 0.5
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 2,
+        "distanciaKm": 1.5
+      },
+      {
+        "id": "gbarbosa",
+        "nome": "GBarbosa",
+        "tipo": "mercado",
+        "lojas": 5,
+        "distanciaKm": 1.7
+      },
+      {
+        "id": "hiperideal",
+        "nome": "Hiperideal",
+        "tipo": "mercado",
+        "lojas": 15,
+        "distanciaKm": 1.7
+      },
+      {
+        "id": "mercantil",
+        "nome": "Mercantil Atacado",
+        "tipo": "atacado",
+        "lojas": 4,
+        "distanciaKm": 1.9
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "belo-horizonte-mg",
     "nome": "Belo Horizonte",
     "uf": "MG",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 281,
+    "redes": [
+      {
+        "id": "supernosso",
+        "nome": "Super Nosso",
+        "tipo": "mercado",
+        "lojas": 30,
+        "distanciaKm": 0.4
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 1,
+        "distanciaKm": 8.5
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 1,
+        "distanciaKm": 8.6
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "manaus-am",
     "nome": "Manaus",
     "uf": "AM",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 109,
+    "redes": [
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 6,
+        "distanciaKm": 3
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "curitiba-pr",
     "nome": "Curitiba",
     "uf": "PR",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 280,
+    "redes": [
+      {
+        "id": "supermuffato",
+        "nome": "Super Muffato",
+        "tipo": "mercado",
+        "lojas": 12,
+        "distanciaKm": 0.7
+      },
+      {
+        "id": "angeloni",
+        "nome": "Angeloni",
+        "tipo": "mercado",
+        "lojas": 4,
+        "distanciaKm": 2.6
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 10,
+        "distanciaKm": 3.7
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 3,
+        "distanciaKm": 4.4
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "recife-pe",
     "nome": "Recife",
     "uf": "PE",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 222,
+    "redes": [
+      {
+        "id": "paodeacucar",
+        "nome": "Pão de Açúcar",
+        "tipo": "mercado",
+        "lojas": 6,
+        "distanciaKm": 1.9
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 10,
+        "distanciaKm": 3.6
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 1,
+        "distanciaKm": 7
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "goiania-go",
     "nome": "Goiânia",
     "uf": "GO",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 123,
+    "redes": [
+      {
+        "id": "paodeacucar",
+        "nome": "Pão de Açúcar",
+        "tipo": "mercado",
+        "lojas": 3,
+        "distanciaKm": 1.3
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 13,
+        "distanciaKm": 2.2
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 1,
+        "distanciaKm": 3.8
+      },
+      {
+        "id": "oba",
+        "nome": "Oba Hortifruti",
+        "tipo": "mercado",
+        "lojas": 1,
+        "distanciaKm": 4
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "porto-alegre-rs",
     "nome": "Porto Alegre",
     "uf": "RS",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 246,
+    "redes": [
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 8,
+        "distanciaKm": 3.8
+      },
+      {
+        "id": "zaffari",
+        "nome": "Zaffari",
+        "tipo": "mercado",
+        "lojas": 25,
+        "distanciaKm": 3.9
+      },
+      {
+        "id": "rissul",
+        "nome": "Rissul",
+        "tipo": "mercado",
+        "lojas": 3,
+        "distanciaKm": 4.5
+      },
+      {
+        "id": "bistek",
+        "nome": "Bistek",
+        "tipo": "mercado",
+        "lojas": 2,
+        "distanciaKm": 8.2
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 1,
+        "distanciaKm": 12.5
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   },
   {
     "slug": "campinas-sp",
     "nome": "Campinas",
     "uf": "SP",
     "raioKm": 15,
-    "totalMercados": null,
-    "redes": null,
-    "levantadoEm": null
+    "totalMercados": 199,
+    "redes": [
+      {
+        "id": "paodeacucar",
+        "nome": "Pão de Açúcar",
+        "tipo": "mercado",
+        "lojas": 10,
+        "distanciaKm": 0.7
+      },
+      {
+        "id": "savegnago",
+        "nome": "Savegnago",
+        "tipo": "mercado",
+        "lojas": 6,
+        "distanciaKm": 1.5
+      },
+      {
+        "id": "paguemenos",
+        "nome": "Pague Menos",
+        "tipo": "mercado",
+        "lojas": 10,
+        "distanciaKm": 2.8
+      },
+      {
+        "id": "covabra",
+        "nome": "Covabra",
+        "tipo": "mercado",
+        "lojas": 2,
+        "distanciaKm": 2.9
+      },
+      {
+        "id": "tenda",
+        "nome": "Tenda Atacado",
+        "tipo": "atacado",
+        "lojas": 3,
+        "distanciaKm": 3.1
+      },
+      {
+        "id": "atacadao",
+        "nome": "Atacadão",
+        "tipo": "atacado",
+        "lojas": 4,
+        "distanciaKm": 3.4
+      },
+      {
+        "id": "samsclub",
+        "nome": "Sam's Club",
+        "tipo": "atacado",
+        "lojas": 1,
+        "distanciaKm": 6.2
+      },
+      {
+        "id": "oba",
+        "nome": "Oba Hortifruti",
+        "tipo": "mercado",
+        "lojas": 1,
+        "distanciaKm": 8.6
+      }
+    ],
+    "levantadoEm": "2026-11-29"
   }
 ]
