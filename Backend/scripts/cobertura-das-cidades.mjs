@@ -14,6 +14,7 @@
 // Cada tentativa no mapa sai numa linha (servidor, status HTTP ou erro, tempo), para saber por
 // que uma cidade falhou.
 import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { rodouDireto } from '../src/utils/execucao.js';
 
 // Antes de carregar os models: o banco é escolhido na hora do import (src/config/banco.js).
@@ -201,7 +202,8 @@ export async function principal(
     }
   }
   await writeFile(arquivo, `${JSON.stringify(resultado, null, 2)}\n`);
-  escrever(`Gravado: ${arquivo instanceof URL ? arquivo.pathname : arquivo}`);
+  // fileURLToPath: no Windows, URL.pathname daria "/C:/...".
+  escrever(`Gravado: ${arquivo instanceof URL ? fileURLToPath(arquivo) : arquivo}`);
   if (falhas.length) {
     avisar(`Rode de novo mais tarde para: ${falhas.map(cidade => cidade.slug).join(', ')}.`);
     return 1;

@@ -1,8 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 await import('./apoio/ambiente.js');
 
@@ -169,6 +170,21 @@ test('--cidades levanta só as escolhidas e deixa as outras como estavam', async
   assert.equal(json[0].levantadoEm, '2026-11-28');
   assert.deepEqual(json.slice(1), DE_TESTE.slice(1).map(semLevantamento));
   assert.equal((await rodar(['--cidades=atlantida-xx'], arquivo)).codigo, 2);
+});
+
+test('"Gravado:" mostra o caminho do sistema, e não o da URL (no Windows, "/C:/...")', async () => {
+  const comEspaco = join(pasta, 'pasta com espaço');
+  await mkdir(comEspaco);
+  const arquivo = join(comEspaco, 'cidades.json');
+  const saida = [];
+  await principal(['--cidades=campinas-sp'], {
+    arquivo: pathToFileURL(arquivo),
+    cidades: DE_TESTE.slice(0, 1),
+    hoje: '2026-11-28',
+    escrever: linha => saida.push(linha),
+    avisar: () => {}
+  });
+  assert.equal(saida.at(-1), `Gravado: ${arquivo}`);
 });
 
 test('data do levantamento no fuso do Brasil', () => {
