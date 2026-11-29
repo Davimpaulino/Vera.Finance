@@ -1061,10 +1061,24 @@ Resposta 200:
   quando há vários pedidos na fila.
 - As regiões do mapa (mercados de um raio) ficam no banco por 7 dias. Na memória ficam no máximo
   100 regiões: quando enche, sai a usada há mais tempo, que depois volta do banco.
-- O Overpass é consultado em `overpass-api.de` e, se falhar, em `overpass.kumi.systems` (e de novo
-  no primeiro). Resposta 200 com `runtime error` (tempo ou memória estourados no servidor) conta como
-  falha, para não guardar uma região vazia por 7 dias. A API não escreve as tentativas no log; o
-  script das cidades escreve ([detalhes](#páginas-das-cidades)).
+- O Overpass é consultado em `overpass-api.de`. Se ele responde 429, 502, 503 ou 504 (ocupado), é
+  tentado de novo até 3 vezes, com 2 s entre as vezes (4 s depois de um 429). Depois vem
+  `overpass.kumi.systems` e, por fim, o `overpass-api.de` mais uma vez. Resposta 200 com
+  `runtime error` (tempo ou memória estourados no servidor) conta como falha, para não guardar uma
+  região vazia por 7 dias. A API não escreve as tentativas no log; o script das cidades escreve
+  ([detalhes](#páginas-das-cidades)).
+- Tempo de espera do app (`mapaDoApp` em `Backend/src/models/RegiaoModel.js`): acima de 5 km
+  (o verificador de CEP usa 15 km), cada pedido ao `overpass-api.de` espera 60 s, o de reserva
+  45 s e a busca inteira 90 s; até 5 km, 25 s por pedido e 55 s a busca. Numa capital, a resposta
+  para 15 km levou de 29 a 41 s em 29/11/2026: com os 25 s de antes, o verificador falhava nas
+  capitais. A fila e os limites do verificador não mudaram.
+- O app e o script pedem a mesma consulta, a mais leve: o retângulo em volta do raio, numa busca
+  só, com `[timeout:55]` (25 até 5 km; 90 no script) e `[maxsize:134217728]` (128 MiB). Os cantos
+  do retângulo saem antes de guardar a região, que fica igual à do círculo.
+- Rede regional (`ufs` no `RedeModel`) só é reconhecida no estado onde tem loja. O estado do mercado
+  vem das tags `addr:state` ou `addr:postcode` do mapa; sem elas, vale o da região (o fim de
+  "Campinas - SP" na cidade do perfil ou do ViaCEP). Sem estado conhecido, a rede é reconhecida
+  como antes. Farmácia marcada como mercado no mapa fica de fora.
 - Os pedidos ao Nominatim e ao Overpass se identificam com
   `vera.finance/1.0 (+https://github.com/Davimpaulino/Vera.Finance)`, como as políticas de uso pedem.
 
@@ -1130,16 +1144,25 @@ Recife, Goiânia, Porto Alegre e Campinas. O endereço é `/onde-funciona/<slug>
   online a até 15 km, pelo OpenStreetMap, agrupadas como no verificador de CEP. O script precisa de
   internet e não grava nada no banco. Roda igual no Windows (no PowerShell:
   `$env:BANCO="memoria"; npm run cobertura:cidades`; o script já usa o banco em memória sozinho).
+- Último levantamento: 29/11/2026, no Windows (PowerShell, na pasta `Backend`:
+  `npm run cobertura:cidades`). Salvador ficou em 10 km; as outras 11 cidades, em 15 km. Na
+  conferência, saíram "Pague Menos" de Fortaleza (lá é a rede de farmácias) e "Amigão" de Recife
+  (homônimo): as duas redes da vera são do interior de SP (o Amigão também tem loja em MS). Hoje o
+  script já tira essas redes sozinho, pelas `ufs` ([Como adicionar uma rede
+  nova](#como-adicionar-uma-rede-nova)).
 - Se o mapa não responde para 15 km, o script tenta 10 e depois 5 km. O raio usado fica no JSON
   (`raioKm`) e aparece na página ("a até 5 km do centro").
 - Cada tentativa no mapa sai numa linha: o servidor, o status HTTP ou o erro e o tempo, por
   exemplo `Recife (PE), 15 km: overpass-api.de: HTTP 504 em 25,0 s`. Assim dá para saber se foi
   limite de uso (429), servidor ocupado (504), tempo esgotado ou rede.
-- O script espera até 100 s por pedido (o app espera 25 s) e pede ao Overpass uma consulta mais
-  leve que a do app: o retângulo em volta do raio, numa busca só, com `[timeout:90]` e
+- O script espera até 100 s por pedido ao `overpass-api.de` (o app espera 60 s nos raios grandes)
+  e 45 s no `overpass.kumi.systems`, que em 29/11/2026 ficou 100 s sem responder duas vezes. O
+  `overpass-api.de` ocupado (429, 502, 503 ou 504) é tentado até 3 vezes antes do de reserva: em
+  29/11/2026 ele deu HTTP 502 de vez em quando, em menos de 2 s.
+- A consulta é o retângulo em volta do raio, numa busca só, com `[timeout:90]` e
   `[maxsize:134217728]` (128 MiB, menos que o padrão do servidor, que aceita mais fácil). A
-  distância ao centro é conferida depois, então o resultado é o mesmo do círculo. A consulta do app
-  não mudou.
+  distância ao centro é conferida depois, então o resultado é o mesmo do círculo. O app usa a
+  mesma consulta ([serviços de mapa](#serviços-de-mapa-nominatim-e-overpass)).
 - Cidade sem levantamento (`redes: null`) mostra só o texto geral e o verificador de CEP. Com
   levantamento, a página lista as redes, com lojas e distância do centro, a data, a fonte e o aviso
   "A vera não tem vínculo com as redes citadas."
@@ -1315,35 +1338,38 @@ Redes com preço do site hoje (`Backend/src/models/RedeModel.js`). Ficaram de fo
 publicam preço online e redes cuja plataforma exige login para consultar. A vera não tem vínculo com
 as redes citadas.
 
-| Rede | Tipo | Plataforma do site | Preço para o CEP |
-|---|---|---|---|
-| Atacadão | atacado | VTEX | sim |
-| Sam's Club | atacado | VTEX | sim |
-| Savegnago | mercado | VTEX | sim |
-| Covabra | mercado | VTEX | sim |
-| Giassi | mercado | VTEX | sim |
-| Angeloni | mercado | VTEX | sim |
-| Zona Sul | mercado | VTEX | sim |
-| Prezunic | mercado | VTEX | sim |
-| Mambo | mercado | VTEX | sim |
-| Bistek | mercado | VTEX | sim |
-| Hortifruti | mercado | VTEX | sim |
-| Super Nosso | mercado | VTEX | sim |
-| GBarbosa | mercado | VTEX | sim |
-| Amigão | mercado | VTEX | sim |
-| Giga Atacado | atacado | VTEX | sim |
-| Mercantil Atacado | atacado | VTEX | sim |
-| Zaffari | mercado | VTEX | sim |
-| Super Muffato | mercado | VTEX | sim |
-| Hiperideal | mercado | VTEX | sim |
-| Rissul | mercado | VTEX | sim |
-| Oba Hortifruti | mercado | VTEX | sim |
-| Coop | mercado | VTEX | sim |
-| São Vicente | mercado | Salesforce Commerce Cloud | não (preço da loja online) |
-| Tenda Atacado | atacado | API pública do Tenda | não (preço da loja online) |
-| Confiança | mercado | Oracle Commerce | não (preço da loja online) |
-| Pão de Açúcar | mercado | GPA (loja escolhida pelo CEP) | sim |
-| Pague Menos | mercado | página de busca do site | não (preço da loja online) |
+| Rede | Tipo | Plataforma do site | Preço para o CEP | Estados (`ufs`) |
+|---|---|---|---|---|
+| Atacadão | atacado | VTEX | sim | todos |
+| Sam's Club | atacado | VTEX | sim | todos |
+| Savegnago | mercado | VTEX | sim | SP |
+| Covabra | mercado | VTEX | sim | SP |
+| Giassi | mercado | VTEX | sim | todos |
+| Angeloni | mercado | VTEX | sim | SC, PR |
+| Zona Sul | mercado | VTEX | sim | RJ |
+| Prezunic | mercado | VTEX | sim | RJ |
+| Mambo | mercado | VTEX | sim | SP |
+| Bistek | mercado | VTEX | sim | SC, RS |
+| Hortifruti | mercado | VTEX | sim | todos |
+| Super Nosso | mercado | VTEX | sim | MG |
+| GBarbosa | mercado | VTEX | sim | todos |
+| Amigão | mercado | VTEX | sim | SP, MS |
+| Giga Atacado | atacado | VTEX | sim | SP |
+| Mercantil Atacado | atacado | VTEX | sim | todos |
+| Zaffari | mercado | VTEX | sim | RS, SP |
+| Super Muffato | mercado | VTEX | sim | todos |
+| Hiperideal | mercado | VTEX | sim | BA |
+| Rissul | mercado | VTEX | sim | RS |
+| Oba Hortifruti | mercado | VTEX | sim | todos |
+| Coop | mercado | VTEX | sim | SP |
+| São Vicente | mercado | Salesforce Commerce Cloud | não (preço da loja online) | SP |
+| Tenda Atacado | atacado | API pública do Tenda | não (preço da loja online) | SP |
+| Confiança | mercado | Oracle Commerce | não (preço da loja online) | SP |
+| Pão de Açúcar | mercado | GPA (loja escolhida pelo CEP) | sim | todos |
+| Pague Menos | mercado | página de busca do site | não (preço da loja online) | SP |
+
+A coluna Estados diz onde a rede é reconhecida no mapa e nas notas (`ufs` no `RedeModel`). "todos"
+quer dizer sem `ufs`: a rede vale no Brasil todo.
 
 Cada leitor tem tempo limite de 9 segundos e a busca fica 30 minutos em cache. Quando o site de uma
 rede não responde, o app mostra "o site da rede não respondeu agora". O que fazer quando uma rede
@@ -1404,6 +1430,12 @@ avisa.
      (OpenStreetMap) e na nota fiscal. Cuidado com nomes que também são cidade ou bairro (veja o
      caso de São Vicente);
    - `tipo`: `mercado` ou `atacado`;
+   - `ufs` (só em rede regional): os estados onde a rede tem loja, em siglas (`['SP', 'MS']`).
+     Fora deles, um mercado com o mesmo nome não é reconhecido como a rede: "Pague Menos" em
+     Fortaleza é a rede de farmácias, e não o supermercado do interior de SP. O estado vem do mapa
+     (`addr:state` ou `addr:postcode`), do endereço da nota ou da cidade da busca ("Cidade - UF").
+     Só ponha `ufs` com base segura (a lista de lojas do site da rede, por exemplo): na dúvida, deixe
+     sem, e a rede vale no Brasil todo. Uma UF a menos tira lojas de verdade da comparação;
    - `plataforma`: `vtex`, `gpa`, `paguemenos`, `tenda`, `occ` ou `sfcc`, mais os campos que o
      leitor pede (`siteSfcc` no `sfcc`, `marcaGpa` no `gpa`).
 3. **Plataforma nova?** Crie `Backend/src/models/Catalogo<Plataforma>Model.js` com
@@ -1418,7 +1450,8 @@ avisa.
 4. **Teste sem internet.** Escreva um teste com o formato real da resposta do site e um `fetch` de
    mentira (modelos: `Backend/test/saovicente.test.js` e `Backend/test/regiao.test.js`): o
    reconhecimento do nome (`RedeModel.identificar`) e a leitura de nome, preço, código de barras e
-   disponibilidade.
+   disponibilidade. Com `ufs`, teste também a rede recusada em outro estado (modelo:
+   `Backend/test/redesRegionais.test.js`).
 5. **Atualize o site**, na mesma ordem do `RedeModel`: `REDES_COM_PRECO` em
    `Frontend/src/lib/site.js` (a landing e as perguntas usam essa lista), `REDES_DE_ATACADO` no
    mesmo arquivo se a rede for de `tipo: 'atacado'` (a página Onde funciona separa supermercados e
