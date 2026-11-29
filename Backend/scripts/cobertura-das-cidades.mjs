@@ -13,7 +13,10 @@
 // (sai com código 1). Os pedidos ao Nominatim saem na fila de 1 por segundo do GeoModel.
 // Cada tentativa no mapa sai numa linha (servidor, status HTTP ou erro, tempo), para saber por
 // que uma cidade falhou.
+// Rede regional (`ufs` no RedeModel) só entra na cidade se tiver loja no estado dela: "Pague Menos"
+// em Fortaleza é a rede de farmácias, e não o supermercado do interior de SP.
 import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { rodouDireto } from '../src/utils/execucao.js';
 
 // Antes de carregar os models: o banco é escolhido na hora do import (src/config/banco.js).
@@ -28,11 +31,16 @@ export const ARQUIVO = new URL('../../Frontend/src/conteudo/cidades.json', impor
 export const RAIO_KM = 15;
 // Raios tentados, nesta ordem, quando o mapa não responde.
 export const RAIOS_KM = [RAIO_KM, 10, 5];
-// O mapa para o script: espera mais que o app (25 s) e pede a consulta mais leve, o retângulo em
-// volta do raio, com teto de tempo e de memória na própria consulta (RegiaoModel.consultaDosMercados).
+// O mapa para o script: espera mais que o app e pede a consulta mais leve, o retângulo em volta do
+// raio, com teto de tempo e de memória na própria consulta (RegiaoModel.consultaDosMercados).
 // A espera do pedido passa um pouco do [timeout] da consulta, para receber a resposta do servidor.
+// Em 29/11/2026 o overpass-api.de respondeu em 29 a 41 s e deu HTTP 502 de vez em quando (em menos
+// de 2 s): ele é tentado até 3 vezes, com 2 s entre as vezes, antes do servidor de reserva. O de
+// reserva (overpass.kumi.systems) ficou 100 s sem responder duas vezes: espera só 45 s.
 export const MAPA = {
   esperaMs: 100_000,
+  esperaReservaMs: 45_000,
+  pausaMs: 2000,
   consulta: { forma: 'caixa', timeoutS: 90, maxsize: 128 * 1024 * 1024 }
 };
 
@@ -91,6 +99,7 @@ export async function levantarCidade(
     // guardar: false — a região não vai para o banco nem fica na memória.
     mercados = await RegiaoModel.mercadosPerto(centro, raio, {
       guardar: false,
+      uf: cidade.uf,
       ...mapa,
       registrar: linha => registrar(`${cidade.nome} (${cidade.uf}), ${raio} km: ${linha}`)
     });
@@ -201,7 +210,8 @@ export async function principal(
     }
   }
   await writeFile(arquivo, `${JSON.stringify(resultado, null, 2)}\n`);
-  escrever(`Gravado: ${arquivo instanceof URL ? arquivo.pathname : arquivo}`);
+  // fileURLToPath: no Windows, URL.pathname daria "/C:/...".
+  escrever(`Gravado: ${arquivo instanceof URL ? fileURLToPath(arquivo) : arquivo}`);
   if (falhas.length) {
     avisar(`Rode de novo mais tarde para: ${falhas.map(cidade => cidade.slug).join(', ')}.`);
     return 1;

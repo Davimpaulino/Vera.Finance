@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { daCaixa } from './apoio/caixa.js';
 
 await import('./apoio/ambiente.js');
 
@@ -48,8 +49,11 @@ globalThis.fetch = async (endereco, opcoes = {}) => {
   }
   if (url.pathname.endsWith('/interpreter')) {
     const consulta = decodeURIComponent(String(opcoes.body));
-    assert.match(consulta, /around:15150,/, 'raio de 15 km');
-    if (consulta.includes('-9.970')) return json({}, 500);
+    // 15 km: o retângulo mais leve, com 55 s de teto no Overpass (o pedido espera 60 s).
+    assert.match(consulta, /^data=\[out:json\]\[timeout:55\]\[maxsize:134217728\];/);
+    const { lat, raio } = daCaixa(consulta);
+    assert.equal(raio, 15, 'raio de 15 km');
+    if (Math.abs(lat + 9.97) < 0.01) return json({}, 500);
     return json(MAPA);
   }
   throw new Error(`fetch inesperado: ${url}`);

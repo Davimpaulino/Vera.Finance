@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { daCaixa } from './apoio/caixa.js';
 
 await import('./apoio/ambiente.js');
 
@@ -10,9 +11,9 @@ globalThis.fetch = async (endereco, opcoes = {}) => {
   if (!url.pathname.endsWith('/interpreter')) throw new Error(`fetch inesperado: ${url}`);
   consultasAoMapa += 1;
   // Um mercado no próprio ponto consultado.
-  const [, lat, lon] = decodeURIComponent(String(opcoes.body)).match(/around:\d+,([-\d.]+),([-\d.]+)/);
+  const { lat, lng } = daCaixa(decodeURIComponent(String(opcoes.body)));
   const corpo = {
-    elements: [{ type: 'node', id: consultasAoMapa, lat: Number(lat), lon: Number(lon), tags: { shop: 'supermarket', name: 'Mercado' } }]
+    elements: [{ type: 'node', id: consultasAoMapa, lat, lon: lng, tags: { shop: 'supermarket', name: 'Mercado' } }]
   };
   return { ok: true, status: 200, json: async () => corpo };
 };

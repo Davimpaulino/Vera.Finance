@@ -96,6 +96,30 @@ describe('páginas das cidades', () => {
     expect(metaDaCidade(menor)[1]).toMatch(/^1 rede com preço online tem loja a até 5 km do centro de São Paulo/);
   });
 
+  it('levantamento de 29/11/2026: Salvador em 10 km, Manaus com 1 rede e sem redes de fora do estado', () => {
+    const salvador = cidadeDoCaminho('/onde-funciona/salvador-ba');
+    expect(salvador.levantadoEm).toBe('2026-11-29');
+    expect(salvador.raioKm).toBe(10);
+    renderComProvedores(<OndeFuncionaNaCidade cidade={salvador} />, { caminho: salvador.caminho });
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Redes com preço online a até 10 km do centro de Salvador' })
+    ).toBeInTheDocument();
+    const nota = screen.getByText(/Levantamento de 29 de novembro de 2026 com dados do OpenStreetMap/);
+    expect(nota).toHaveTextContent('167 mercados no mapa a até 10 km do centro');
+    expect(nota).toHaveTextContent('A vera não tem vínculo com as redes citadas.');
+
+    const manaus = cidadeDoCaminho('/onde-funciona/manaus-am');
+    expect(manaus.redes).toHaveLength(1);
+    expect(metaDaCidade(manaus)[1]).toMatch(/^1 rede com preço online tem loja a até 15 km do centro de Manaus \(AM\)/);
+    expect(metaDaCidade(cidadeDoCaminho('/onde-funciona/sao-paulo-sp'))[1]).toMatch(/^10 redes com preço online têm loja/);
+
+    // Pague Menos e Amigão são redes do interior de SP (e MS): em Fortaleza e Recife, era homônimo.
+    const ids = slug => cidadeDoCaminho(`/onde-funciona/${slug}`).redes.map(rede => rede.id);
+    expect(ids('fortaleza-ce')).not.toContain('paguemenos');
+    expect(ids('recife-pe')).not.toContain('amigao');
+    expect(ids('campinas-sp')).toContain('paguemenos');
+  });
+
   it('no Rio de Janeiro, o texto usa o artigo', () => {
     const rio = cidadeDoCaminho('/onde-funciona/rio-de-janeiro-rj');
     renderComProvedores(<OndeFuncionaNaCidade cidade={rio} />, { caminho: rio.caminho });

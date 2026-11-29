@@ -1,8 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 await import('./apoio/ambiente.js');
 
@@ -11,7 +12,15 @@ await import('./apoio/ambiente.js');
 const CENTROS = {
   Campinas: { lat: -22.9056, lng: -47.0608 },
   Recife: { lat: -8.0476, lng: -34.877 },
-  Manaus: { lat: -3.119, lng: -60.0217 }
+  Manaus: { lat: -3.119, lng: -60.0217 },
+  Fortaleza: { lat: -3.7319, lng: -38.5267 }
+};
+// Em Fortaleza, "Pague Menos" é a rede de farmácias: a rede da vera (supermercado, só em SP) não entra.
+const MAPA_DE_FORTALEZA = {
+  elements: [
+    { type: 'node', id: 31, lat: -3.733, lon: -38.527, tags: { shop: 'supermarket', name: 'Pague Menos' } },
+    { type: 'node', id: 32, lat: -3.735, lon: -38.527, tags: { shop: 'wholesale', name: 'Atacadão' } }
+  ]
 };
 const MAPA_DE_CAMPINAS = {
   elements: [
@@ -56,13 +65,14 @@ globalThis.fetch = async (endereco, opcoes = {}) => {
       assert.equal(raio, 5);
       return json({ elements: [{ type: 'node', id: 9, lat: -3.12, lon: -60.02, tags: { shop: 'supermarket', name: 'Atacadão' } }] });
     }
-    assert.equal(raio, 15, 'Campinas responde já nos 15 km');
+    assert.equal(raio, 15, 'Campinas e Fortaleza respondem já nos 15 km');
+    if (perto(lat, CENTROS.Fortaleza)) return json(MAPA_DE_FORTALEZA);
     return json(MAPA_DE_CAMPINAS);
   }
   throw new Error(`fetch inesperado: ${url}`);
 };
 
-const { CIDADES, RAIOS_KM, principal, slugDaCidade, semLevantamento, hojeNoBrasil } = await import(
+const { CIDADES, RAIOS_KM, MAPA, principal, slugDaCidade, semLevantamento, hojeNoBrasil } = await import(
   '../scripts/cobertura-das-cidades.mjs'
 );
 const { banco } = await import('../src/config/banco.js');
@@ -83,6 +93,8 @@ const rodar = async (argumentos, arquivo, cidades = DE_TESTE) => {
     arquivo,
     cidades,
     hoje: '2026-11-28',
+    // Sem as pausas de 2 s entre as repetições do overpass-api.de.
+    mapa: { ...MAPA, pausaMs: 0 },
     escrever: linha => saida.push(linha),
     avisar: linha => avisos.push(linha)
   });
@@ -169,6 +181,40 @@ test('--cidades levanta só as escolhidas e deixa as outras como estavam', async
   assert.equal(json[0].levantadoEm, '2026-11-28');
   assert.deepEqual(json.slice(1), DE_TESTE.slice(1).map(semLevantamento));
   assert.equal((await rodar(['--cidades=atlantida-xx'], arquivo)).codigo, 2);
+});
+
+test('rede regional fora do estado da cidade não entra: Pague Menos em Fortaleza (CE)', async () => {
+  const arquivo = join(pasta, 'fortaleza.json');
+  const fortaleza = [{ slug: 'fortaleza-ce', nome: 'Fortaleza', uf: 'CE' }];
+  const { codigo, json } = await rodar([], arquivo, fortaleza);
+  assert.equal(codigo, 0);
+  assert.equal(json[0].totalMercados, 2);
+  assert.deepEqual(json[0].redes, [
+    { id: 'atacadao', nome: 'Atacadão', tipo: 'atacado', lojas: 1, distanciaKm: 0.3 }
+  ]);
+});
+
+test('o script espera menos o servidor de reserva e repete o principal ocupado', () => {
+  assert.equal(MAPA.esperaMs, 100_000);
+  assert.equal(MAPA.esperaReservaMs, 45_000);
+  assert.equal(MAPA.pausaMs, 2000);
+  assert.equal(MAPA.prazoMs, undefined, 'o script não tem prazo: espera o que for preciso');
+});
+
+test('"Gravado:" mostra o caminho do sistema, e não o da URL (no Windows, "/C:/...")', async () => {
+  const comEspaco = join(pasta, 'pasta com espaço');
+  await mkdir(comEspaco);
+  const arquivo = join(comEspaco, 'cidades.json');
+  const saida = [];
+  await principal(['--cidades=campinas-sp'], {
+    arquivo: pathToFileURL(arquivo),
+    cidades: DE_TESTE.slice(0, 1),
+    hoje: '2026-11-28',
+    mapa: { ...MAPA, pausaMs: 0 },
+    escrever: linha => saida.push(linha),
+    avisar: () => {}
+  });
+  assert.equal(saida.at(-1), `Gravado: ${arquivo}`);
 });
 
 test('data do levantamento no fuso do Brasil', () => {

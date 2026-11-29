@@ -108,7 +108,7 @@ O que procurar no log da API:
 | Texto | O que é |
 |---|---|
 | `vera.finance API em ...` | A API subiu. Mostra o banco e o tipo de login, nunca a `DATABASE_URL`. |
-| `[segurança] SEGREDO_LOGIN ausente ou curto` | Falta `SEGREDO_LOGIN` (ou tem menos de 32 caracteres). Corrija no Environment. |
+| `[segurança] SEGREDO_LOGIN ausente ou curto` | Falta `SEGREDO_LOGIN` (ou tem menos de 32 caracteres). Corrija no Environment. Sai quando a API sobe; os scripts (`npm run cobertura:cidades` e outros) não mostram. |
 | `[exclusão] N conta(s) apagada(s).` | A rotina diária apagou as contas cuja exclusão venceu. |
 | `[exclusão] falhou para <uid>` | Uma exclusão falhou; ela é tentada de novo na próxima rodada. Veja a mensagem. |
 | `[GET /api/...]` seguido de um erro | Erro inesperado numa rota (a pessoa recebeu "Algo deu errado do nosso lado"). |
