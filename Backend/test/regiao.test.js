@@ -88,7 +88,7 @@ globalThis.fetch = async (endereco, opcoes = {}) => {
   const url = new URL(String(endereco));
   const json = corpo => ({ ok: true, status: 200, json: async () => corpo, text: async () => '' });
   if (url.pathname.endsWith('/interpreter')) {
-    assert.match(decodeURIComponent(String(opcoes.body)), /shop=supermarket/);
+    assert.match(decodeURIComponent(String(opcoes.body)), /supermarket\|wholesale/);
     return json(MAPA);
   }
   if (url.pathname.includes('/checkout/pub/regions')) return json([{ id: 'v2.X', sellers: [] }]);

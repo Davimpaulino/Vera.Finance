@@ -63,7 +63,7 @@ globalThis.fetch = async (endereco, opcoes = {}) => {
   throw new Error(`fetch inesperado: ${url}`);
 };
 
-const { CIDADES, RAIOS_KM, principal, slugDaCidade, semLevantamento, hojeNoBrasil } = await import(
+const { CIDADES, RAIOS_KM, MAPA, principal, slugDaCidade, semLevantamento, hojeNoBrasil } = await import(
   '../scripts/cobertura-das-cidades.mjs'
 );
 const { banco } = await import('../src/config/banco.js');
@@ -84,6 +84,8 @@ const rodar = async (argumentos, arquivo, cidades = DE_TESTE) => {
     arquivo,
     cidades,
     hoje: '2026-11-28',
+    // Sem as pausas de 2 s entre as repetições do overpass-api.de.
+    mapa: { ...MAPA, pausaMs: 0 },
     escrever: linha => saida.push(linha),
     avisar: linha => avisos.push(linha)
   });
@@ -172,6 +174,13 @@ test('--cidades levanta só as escolhidas e deixa as outras como estavam', async
   assert.equal((await rodar(['--cidades=atlantida-xx'], arquivo)).codigo, 2);
 });
 
+test('o script espera menos o servidor de reserva e repete o principal ocupado', () => {
+  assert.equal(MAPA.esperaMs, 100_000);
+  assert.equal(MAPA.esperaReservaMs, 45_000);
+  assert.equal(MAPA.pausaMs, 2000);
+  assert.equal(MAPA.prazoMs, undefined, 'o script não tem prazo: espera o que for preciso');
+});
+
 test('"Gravado:" mostra o caminho do sistema, e não o da URL (no Windows, "/C:/...")', async () => {
   const comEspaco = join(pasta, 'pasta com espaço');
   await mkdir(comEspaco);
@@ -181,6 +190,7 @@ test('"Gravado:" mostra o caminho do sistema, e não o da URL (no Windows, "/C:/
     arquivo: pathToFileURL(arquivo),
     cidades: DE_TESTE.slice(0, 1),
     hoje: '2026-11-28',
+    mapa: { ...MAPA, pausaMs: 0 },
     escrever: linha => saida.push(linha),
     avisar: () => {}
   });

@@ -29,11 +29,16 @@ export const ARQUIVO = new URL('../../Frontend/src/conteudo/cidades.json', impor
 export const RAIO_KM = 15;
 // Raios tentados, nesta ordem, quando o mapa não responde.
 export const RAIOS_KM = [RAIO_KM, 10, 5];
-// O mapa para o script: espera mais que o app (25 s) e pede a consulta mais leve, o retângulo em
-// volta do raio, com teto de tempo e de memória na própria consulta (RegiaoModel.consultaDosMercados).
+// O mapa para o script: espera mais que o app e pede a consulta mais leve, o retângulo em volta do
+// raio, com teto de tempo e de memória na própria consulta (RegiaoModel.consultaDosMercados).
 // A espera do pedido passa um pouco do [timeout] da consulta, para receber a resposta do servidor.
+// Em 29/11/2026 o overpass-api.de respondeu em 29 a 41 s e deu HTTP 502 de vez em quando (em menos
+// de 2 s): ele é tentado até 3 vezes, com 2 s entre as vezes, antes do servidor de reserva. O de
+// reserva (overpass.kumi.systems) ficou 100 s sem responder duas vezes: espera só 45 s.
 export const MAPA = {
   esperaMs: 100_000,
+  esperaReservaMs: 45_000,
+  pausaMs: 2000,
   consulta: { forma: 'caixa', timeoutS: 90, maxsize: 128 * 1024 * 1024 }
 };
 
