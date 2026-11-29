@@ -377,7 +377,7 @@ formato.
 |---|---|---|---|
 | `SEGREDO_LOGIN` | Sim, em produção | Assina as sessões do login próprio. Precisa de 32 caracteres ou mais. Sem ela, a API sorteia um segredo a cada início e as sessões do login por senha caem a cada reinício (a API avisa no log). Gere com `openssl rand -base64 48`. | `<48 bytes aleatórios em base64>` |
 | `CORS_ORIGIN` | Sim, em produção | Endereços do site que podem chamar a API, separados por vírgula. É o endereço do site (o Static Site), não o da API, sem `/` no fim. Nunca `*`. Padrão: `http://localhost:5173`. | `https://vera-finance-vlto.onrender.com` |
-| `NODE_ENV` | Não | Só o valor `test` muda algo: desliga o aviso do `SEGREDO_LOGIN` (os testes usam). Outros valores, como `production`, não mudam nada na API. | `test` |
+| `NODE_ENV` | Não | Só o valor `test` muda algo: desliga o aviso do `SEGREDO_LOGIN` (os testes usam). Outros valores, como `production`, não mudam nada na API. O aviso sai quando a API sobe (`npm start`); os scripts da pasta `Backend/scripts` não mostram. | `test` |
 | `FIREBASE_PROJECT_ID` | Sim, com Firebase | Projeto do Firebase: conta de serviço e conferência dos tokens de login. | `meu-projeto` |
 | `FIREBASE_CLIENT_EMAIL` | Sim, com Firebase | E-mail da conta de serviço (Admin SDK). | `firebase-adminsdk-xxxx@meu-projeto.iam.gserviceaccount.com` |
 | `FIREBASE_PRIVATE_KEY` | Sim, com Firebase | Chave privada da conta de serviço. Pode vir numa linha só, com `\n` no lugar das quebras. | `-----BEGIN PRIVATE KEY-----\n...` |

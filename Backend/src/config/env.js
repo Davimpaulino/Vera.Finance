@@ -4,17 +4,21 @@ process.env.TZ = process.env.TZ || 'America/Sao_Paulo';
 
 // Segredo que assina o token do login próprio. Sem ele configurado, qualquer pessoa que lesse o
 // código poderia forjar um token de qualquer conta. Por isso, na falta do segredo, sorteia um a cada
-// início (as sessões do login próprio caem quando o servidor reinicia) e avisa no log.
+// início (as sessões do login próprio caem quando o servidor reinicia).
+// O aviso no log sai quando a API sobe (server.js, com avisoDoSegredoDeLogin), e não aqui: os
+// scripts locais (npm run cobertura:cidades e outros) também carregam este arquivo, não assinam
+// sessão nenhuma e não precisam do segredo.
 const SEGREDO_FRACO = new Set(['', 'troque-este-segredo']);
-function segredoDeLogin() {
-  const definido = process.env.SEGREDO_LOGIN || '';
-  if (!SEGREDO_FRACO.has(definido) && definido.length >= 32) return definido;
-  if (process.env.NODE_ENV !== 'test')
-    console.warn(
-      '[segurança] SEGREDO_LOGIN ausente ou curto (mínimo 32 caracteres). Usando um segredo aleatório: ' +
-        'as sessões do login por senha caem a cada reinício. Configure SEGREDO_LOGIN no Render.'
-    );
-  return randomBytes(48).toString('base64url');
+const segredoDefinido = process.env.SEGREDO_LOGIN || '';
+const segredoFraco = SEGREDO_FRACO.has(segredoDefinido) || segredoDefinido.length < 32;
+
+/** Texto do aviso quando falta SEGREDO_LOGIN (ou é curto), ou null. NODE_ENV=test não avisa. */
+export function avisoDoSegredoDeLogin() {
+  if (!segredoFraco || process.env.NODE_ENV === 'test') return null;
+  return (
+    '[segurança] SEGREDO_LOGIN ausente ou curto (mínimo 32 caracteres). Usando um segredo aleatório: ' +
+    'as sessões do login por senha caem a cada reinício. Configure SEGREDO_LOGIN no Render.'
+  );
 }
 
 export const configuracao = {
@@ -41,7 +45,7 @@ export const configuracao = {
     emailCliente: process.env.FIREBASE_CLIENT_EMAIL || '',
     chavePrivada: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n')
   },
-  segredoLogin: segredoDeLogin(),
+  segredoLogin: segredoFraco ? randomBytes(48).toString('base64url') : segredoDefinido,
   idProjetoFirebase: process.env.FIREBASE_PROJECT_ID || 'verafinance-d43d6'
 };
 

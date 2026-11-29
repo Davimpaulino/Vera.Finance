@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { configuracao } from './config/env.js';
+import { configuracao, avisoDoSegredoDeLogin } from './config/env.js';
 import { modoBanco, loginProprio } from './config/banco.js';
 import { handle } from './app.js';
 import { ExclusaoModel } from './models/ExclusaoModel.js';
@@ -11,6 +11,10 @@ const descricaoDoBanco = {
   // Sem a URL no log: ela carrega a senha do banco.
   postgres: `PostgreSQL (DATABASE_URL) · login ${loginProprio ? 'próprio' : 'pelo Firebase Auth'}`
 };
+
+// Só a API assina sessões: o aviso do segredo sai aqui, ao subir (em produção ou não).
+const avisoDoSegredo = avisoDoSegredoDeLogin();
+if (avisoDoSegredo) console.warn(avisoDoSegredo);
 
 createServer(handle).listen(configuracao.porta, () => {
   console.log(
