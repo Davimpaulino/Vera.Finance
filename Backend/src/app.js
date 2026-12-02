@@ -12,7 +12,8 @@ function cors(req, res) {
   ) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    // Prefer: return=representation pede o estado novo na resposta de quem apaga (RFC 7240).
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Prefer');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Max-Age', '600');
   }

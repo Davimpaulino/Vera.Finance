@@ -32,6 +32,7 @@ const ORCAMENTO = {
   'GET /notificacoes': { consultas: 11, idas: 3 },
   'GET /lancamentos': { consultas: 6, idas: 3 },
   'POST /lancamentos (novo gasto)': { consultas: 14, idas: 6 },
+  'DELETE /lancamentos/:id (com Prefer)': { consultas: 14, idas: 6 },
   'PATCH /categorias/:id (limite)': { consultas: 8, idas: 5 },
   'POST /metas/:id/aportes': { consultas: 6, idas: 5 },
   'GET /lista': { consultas: 11, idas: 5 },
@@ -108,10 +109,11 @@ let server;
 let base;
 let token;
 
-async function chamar(method, caminho, corpo, tk = token) {
+async function chamar(method, caminho, corpo, tk = token, extras = {}) {
   const resposta = await fetchDeVerdade(base + caminho, {
     method,
     headers: {
+      ...extras,
       'Content-Type': 'application/json',
       ...(tk ? { Authorization: `Bearer ${tk}` } : {})
     },
@@ -124,14 +126,14 @@ async function chamar(method, caminho, corpo, tk = token) {
 const medidas = [];
 
 /** Chama a rota contando as consultas e confere com o orçamento. */
-async function medir(rotulo, method, caminho, corpo, tk = token) {
+async function medir(rotulo, method, caminho, corpo, tk = token, extras = {}) {
   // O que ficou rodando do pedido anterior (gravações em segundo plano) não entra na conta.
   await new Promise(resolve => setTimeout(resolve, 30));
   medindo = { consultas: [] };
   sql = 0;
   let resposta;
   try {
-    resposta = await chamar(method, caminho, corpo, tk);
+    resposta = await chamar(method, caminho, corpo, tk, extras);
   } finally {
     const { consultas } = medindo;
     medindo = null;
@@ -200,6 +202,20 @@ test('salvar gasto, mudar limite e guardar na meta cabem no orçamento', async (
   });
   assert.ok(gasto.painel.ultimos.some(l => l.id === gasto.id), 'o painel da resposta já tem o gasto');
   assert.equal(typeof gasto.naoVistas, 'number');
+
+  // Apagar com "Prefer: return=representation" devolve o painel sem o gasto; sem ele, 204.
+  const apagado = await medir(
+    'DELETE /lancamentos/:id (com Prefer)',
+    'DELETE',
+    `/lancamentos/${gasto.id}`,
+    null,
+    token,
+    { Prefer: 'return=representation' }
+  );
+  assert.ok(!apagado.painel.ultimos.some(l => l.id === gasto.id));
+  assert.equal(typeof apagado.naoVistas, 'number');
+  const outro = (await chamar('POST', '/lancamentos', { titulo: 'Café', valor: 5, categoriaId: comida.id })).body;
+  assert.equal((await chamar('DELETE', `/lancamentos/${outro.id}`)).status, 204);
 
   const limite = await medir('PATCH /categorias/:id (limite)', 'PATCH', `/categorias/${comida.id}`, {
     limite: 1700
