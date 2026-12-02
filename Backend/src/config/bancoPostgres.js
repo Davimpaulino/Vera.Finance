@@ -73,7 +73,13 @@ export function opcoesDeConexao(url, pgssl = process.env.PGSSL) {
     connectionString: endereco.toString(),
     ssl,
     max: Number(process.env.PGPOOL_MAX) || 10,
-    idleTimeoutMillis: 30000,
+    // Conexão parada fica aberta por 5 minutos (PGPOOL_OCIOSO_MS): abrir outra custa umas cinco
+    // idas e voltas (TCP, TLS, autenticação), ~0,65 s com o banco a 130 ms. Com 30 s, o primeiro
+    // toque depois de uma pausa abria uma conexão nova para cada consulta em paralelo.
+    idleTimeoutMillis: Number(process.env.PGPOOL_OCIOSO_MS) || 5 * 60 * 1000,
+    // Mantém a conexão viva nos roteadores do caminho enquanto ela espera.
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
     // Deixa scripts e testes terminarem sozinhos quando ninguém mais usa o banco.
     allowExitOnIdle: true
   };
@@ -144,22 +150,6 @@ function descer(valor, sub) {
   return achado === undefined ? null : achado;
 }
 
-/** Mesma regra do bancoMemoria: grava "valor" no trecho "sub" do documento e poda os vazios. */
-function aplicarNoValor(atual, sub, valor) {
-  const novo = podar(limparValor(valor));
-  if (!sub.length) return vazio(novo) ? null : novo;
-  const raiz = atual && typeof atual === 'object' ? atual : {};
-  let no = raiz;
-  sub.slice(0, -1).forEach(parte => {
-    if (!no[parte] || typeof no[parte] !== 'object') no[parte] = {};
-    no = no[parte];
-  });
-  const ultimo = sub[sub.length - 1];
-  if (vazio(novo)) delete no[ultimo];
-  else no[ultimo] = novo;
-  return podar(raiz);
-}
-
 /**
  * Monta um galho a partir de pares [id, valor]; null quando não há nenhum. Com ids 0, 1, 2...
  * volta uma lista, como o Firebase faz com o que foi gravado como lista.
@@ -174,72 +164,13 @@ function galho(pares) {
 
 // --- SQL -------------------------------------------------------------------------------------
 
-async function carregarDoc(executor, doc, bloquear = false) {
+async function carregarDoc(executor, doc) {
   const filtro = doc.colunas.map((coluna, i) => `${coluna} = $${i + 1}`).join(' and ');
   const { rows } = await executor.query(
-    `select ${doc.coluna} as valor from ${doc.tabela} where ${filtro}${bloquear ? ' for update' : ''}`,
+    `select ${doc.coluna} as valor from ${doc.tabela} where ${filtro}`,
     doc.chaves
   );
   return rows.length ? rows[0].valor : null;
-}
-
-const registros = (colunas, extra = '') =>
-  `jsonb_to_recordset($1::jsonb) as x(${colunas.map(c => `${c} text`).join(', ')}${extra})`;
-
-/** Grava de uma vez os documentos alterados numa transação, agrupados por tabela. */
-async function salvarDocs(cliente, pendentes) {
-  const porTabela = new Map();
-  for (const { doc, valor } of pendentes) {
-    const chave = `${doc.tabela}|${doc.coluna}`;
-    if (!porTabela.has(chave)) porTabela.set(chave, { doc, gravar: [], apagar: [] });
-    const linha = Object.fromEntries(doc.colunas.map((coluna, i) => [coluna, doc.chaves[i]]));
-    const grupo = porTabela.get(chave);
-    if (vazio(valor)) grupo.apagar.push(linha);
-    else grupo.gravar.push({ ...linha, valor });
-  }
-  for (const { doc, gravar, apagar } of porTabela.values()) {
-    const { tabela, colunas, coluna } = doc;
-    const lista = colunas.join(', ');
-    const deX = colunas.map(c => `x.${c}`).join(', ');
-    // Mesma ordem de chaves em todas as transações: evita uma travar a outra.
-    const ordenar = linhas =>
-      linhas.sort((a, b) => {
-        const x = colunas.map(c => a[c]).join('\u0000');
-        const y = colunas.map(c => b[c]).join('\u0000');
-        return x < y ? -1 : x > y ? 1 : 0;
-      });
-    if (apagar.length) {
-      const corpo = JSON.stringify(ordenar(apagar));
-      if (coluna === 'perfil')
-        await cliente.query(
-          `update usuarios set perfil = null, atualizado_em = now()
-           where uid in (select x.uid from ${registros(colunas)})`,
-          [corpo]
-        );
-      else
-        await cliente.query(
-          `delete from ${tabela} where (${lista}) in (select ${deX} from ${registros(colunas)})`,
-          [corpo]
-        );
-    }
-    if (gravar.length) {
-      const corpo = JSON.stringify(ordenar(gravar));
-      // O item precisa da pessoa existindo (chave estrangeira).
-      if (tabela === 'itens_usuario')
-        await cliente.query(
-          `insert into usuarios (uid)
-           select distinct x.usuario_id from ${registros(['usuario_id'])}
-           order by 1 on conflict (uid) do nothing`,
-          [corpo]
-        );
-      await cliente.query(
-        `insert into ${tabela} (${lista}, ${coluna})
-         select ${deX}, x.valor from ${registros(colunas, ', valor jsonb')}
-         on conflict (${lista}) do update set ${coluna} = excluded.${coluna}, atualizado_em = now()`,
-        [corpo]
-      );
-    }
-  }
 }
 
 const comPrefixo = 'left(caminho, length($1)) = $1';
@@ -330,25 +261,6 @@ async function montarGalho(executor, alvo) {
   return Object.fromEntries(raiz.filter(([, valor]) => !vazio(valor)));
 }
 
-async function removerGalho(cliente, alvo) {
-  if (alvo.nivel === 'tabela') return cliente.query(`delete from ${alvo.tabela}`);
-  if (alvo.nivel === 'colecaoDoUsuario')
-    return cliente.query('delete from itens_usuario where usuario_id = $1 and colecao = $2', [
-      alvo.uid,
-      alvo.colecao
-    ]);
-  if (alvo.nivel === 'usuario') {
-    // O "on delete cascade" leva junto os itens da pessoa.
-    await cliente.query('delete from usuarios where uid = $1', [alvo.uid]);
-    return cliente.query(`delete from documentos where ${comPrefixo}`, [`usuarios/${alvo.uid}/`]);
-  }
-  await cliente.query('delete from usuarios');
-  if (alvo.nivel === 'usuarios')
-    return cliente.query(`delete from documentos where ${comPrefixo}`, ['usuarios/']);
-  for (const tabela of Object.keys(TABELAS_DA_RAIZ)) await cliente.query(`delete from ${tabela}`);
-  return cliente.query('delete from documentos');
-}
-
 /**
  * Desdobra [caminho, valor] em passos: escrever num documento ({ doc, sub, valor }) ou limpar
  * um galho ({ galho }). Não usa o banco: caminho ou valor inválido falha antes de começar.
@@ -376,19 +288,71 @@ function planejar(entradas) {
 const chaveDaTrava = doc =>
   createHash('sha256').update(identidade(doc)).digest().readBigInt64BE(0);
 
+// Ordem das chaves dentro de um lote: a mesma em todas as gravações, para uma não travar a outra.
+const chaveDeOrdem = doc => doc.chaves.join('\u0000');
+
 /**
- * Trava, até o fim da transação, cada documento que ela vai escrever. O FOR UPDATE sozinho não
- * basta: com a linha ainda inexistente não há o que travar, e duas escritas parciais ao mesmo
- * tempo partiriam do vazio e só a última ficaria.
+ * O galho como vera_remover_galho (esquema.sql) espera. A raiz vira um passo por pedaço: as
+ * pessoas, cada tabela da raiz e a reserva.
  */
-async function travarDocs(cliente, docs) {
-  const chaves = [...new Set(docs.map(chaveDaTrava))];
-  if (!chaves.length) return;
+function passosDoGalho(alvo) {
+  if (alvo.nivel === 'raiz')
+    return [
+      { nivel: 'usuarios' },
+      ...Object.keys(TABELAS_DA_RAIZ).map(tabela => ({ nivel: 'tabela', tabela })),
+      { nivel: 'documentos' }
+    ];
+  return [alvo];
+}
+
+/**
+ * Monta a chamada de vera_gravar (esquema.sql): as travas de todos os documentos, em ordem
+ * crescente, e os lotes na ordem dos passos. Entre um galho e outro, as escritas num mesmo
+ * documento viram uma lista de operações (o banco aplica uma depois da outra na própria linha) e
+ * os documentos de uma tabela vão juntos. Só precisa da linha atual o documento cuja primeira
+ * escrita é num trecho dele; uma gravação inteira no meio descarta o que veio antes.
+ */
+export function montarLotes(passos) {
+  const travas = [
+    ...new Set(passos.filter(passo => passo.doc).map(passo => chaveDaTrava(passo.doc)))
+  ];
   // Sempre em ordem crescente: duas transações com documentos em comum não se travam.
-  chaves.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  await cliente.query('select pg_advisory_xact_lock(chave) from unnest($1::bigint[]) as chave', [
-    chaves.map(String)
-  ]);
+  travas.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const lotes = [];
+  let pendentes = new Map();
+  const descarregar = () => {
+    const porTabela = new Map();
+    for (const atual of pendentes.values()) {
+      if (!porTabela.has(atual.doc.tabela)) porTabela.set(atual.doc.tabela, []);
+      porTabela.get(atual.doc.tabela).push(atual);
+    }
+    for (const [tabela, docs] of porTabela) {
+      docs.sort((a, b) => {
+        const x = chaveDeOrdem(a.doc);
+        const y = chaveDeOrdem(b.doc);
+        return x < y ? -1 : x > y ? 1 : 0;
+      });
+      lotes.push({ tabela, docs: docs.map(({ doc, ler, ops }) => ({ chaves: doc.chaves, ler, ops })) });
+    }
+    pendentes = new Map();
+  };
+  for (const passo of passos) {
+    if (passo.galho) {
+      descarregar();
+      passosDoGalho(passo.galho).forEach(galho => lotes.push({ galho }));
+      continue;
+    }
+    const id = identidade(passo.doc);
+    // O valor vai podado, como o bancoMemoria grava; null é "apagar".
+    const podado = podar(limparValor(passo.valor));
+    const op = [passo.sub, vazio(podado) ? null : podado];
+    const atual = pendentes.get(id);
+    if (!atual) pendentes.set(id, { doc: passo.doc, ler: passo.sub.length > 0, ops: [op] });
+    else if (!passo.sub.length) Object.assign(atual, { ler: false, ops: [op] });
+    else atual.ops.push(op);
+  }
+  descarregar();
+  return { travas: travas.map(String), lotes };
 }
 
 // --- O banco ---------------------------------------------------------------------------------
@@ -426,35 +390,24 @@ export function criarBancoPostgres({ url, ssl } = {}) {
       throw erro;
     }));
 
-  /** Aplica uma lista de [caminho, valor] numa transação, na ordem, como o bancoMemoria faria. */
+  /**
+   * Aplica uma lista de [caminho, valor] na ordem, como o bancoMemoria faria, numa ida só ao
+   * banco: a chamada de vera_gravar é uma transação (tudo ou nada) e trava os documentos.
+   * Conflito de concorrência (deadlock) tenta de novo, como antes.
+   */
   async function aplicarTudo(entradas) {
-    const passos = planejar(entradas);
+    const { travas, lotes } = montarLotes(planejar(entradas));
+    if (!lotes.length) return;
     await pronto();
-    return emTransacao(async cliente => {
-      await travarDocs(cliente, passos.filter(passo => passo.doc).map(passo => passo.doc));
-      const pendentes = new Map();
-      const descarregar = async () => {
-        if (pendentes.size) await salvarDocs(cliente, [...pendentes.values()]);
-        pendentes.clear();
-      };
-      for (const passo of passos) {
-        if (passo.galho) {
-          await descarregar();
-          await removerGalho(cliente, passo.galho);
-          continue;
-        }
-        const id = identidade(passo.doc);
-        let atual = pendentes.get(id);
-        if (!atual) {
-          // Só precisa ler a linha quando a escrita é num trecho dela.
-          const valorAtual = passo.sub.length ? await carregarDoc(cliente, passo.doc, true) : null;
-          atual = { doc: passo.doc, valor: valorAtual };
-          pendentes.set(id, atual);
-        }
-        atual.valor = aplicarNoValor(atual.valor, passo.sub, passo.valor);
+    const corpo = JSON.stringify(lotes);
+    for (let tentativa = 1; ; tentativa++) {
+      try {
+        await pool.query('select vera_gravar($1::bigint[], $2::jsonb)', [travas, corpo]);
+        return;
+      } catch (erro) {
+        if (tentativa >= 3 || !ERROS_DE_CONCORRENCIA.has(erro.code)) throw erro;
       }
-      await descarregar();
-    });
+    }
   }
 
   const banco = {
