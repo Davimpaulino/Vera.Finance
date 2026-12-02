@@ -1,4 +1,5 @@
 import { configuracao } from './config/env.js';
+import { comCacheDoPedido } from './config/cacheDoPedido.js';
 import router from './routes/index.js';
 import { HttpError, readJsonBody, sendJson, sendText } from './utils/http.js';
 
@@ -52,8 +53,13 @@ export async function handle(req, res) {
     const ctx = { req, res, params, query: url.searchParams, body: {}, user: null };
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) ctx.body = await readJsonBody(req);
 
-    let result;
-    for (const fn of route.handlers) result = await fn(ctx);
+    // Cada pedido tem o seu cache de leituras (config/cacheDoPedido.js): o perfil lido no aceite
+    // dos termos serve o contexto, e o resumo do ciclo não lê os lançamentos de novo.
+    const result = await comCacheDoPedido(async () => {
+      let resultado;
+      for (const fn of route.handlers) resultado = await fn(ctx);
+      return resultado;
+    });
 
     if (result && result.raw !== undefined)
       return sendText(res, 200, result.raw, result.contentType, result.headers);

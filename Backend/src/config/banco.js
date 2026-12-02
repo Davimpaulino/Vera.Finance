@@ -7,6 +7,7 @@ import { criarBancoMemoria } from './bancoMemoria.js';
 import { criarBancoRest } from './bancoRest.js';
 import { criarBancoAdmin } from './bancoAdmin.js';
 import { criarBancoPostgres } from './bancoPostgres.js';
+import { comLeiturasPorPedido } from './cacheDoPedido.js';
 
 let banco;
 let modoBanco;
@@ -36,6 +37,9 @@ if (configuracao.banco.forcarMemoria) {
   banco = criarBancoRest(configuracao.banco);
   modoBanco = 'rest';
 }
+
+// Dentro de um pedido da API, o mesmo dado de pessoa é lido do banco uma vez só (cacheDoPedido.js).
+banco = comLeiturasPorPedido(banco);
 
 export const loginProprio = !autenticacaoFirebase;
 
