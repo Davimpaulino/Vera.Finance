@@ -1,37 +1,62 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api } from '../services/api.js';
+import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
+import { assinar, buscar, gravar, guardado, precisaBuscar } from '../lib/dados.js';
 
 // Respostas já conhecidas por caminho. Só a pré-renderização (src/entry-server.jsx) preenche,
 // para a página sair com o conteúdo no HTML; no navegador fica vazio e tudo vem da API.
 export const DadosIniciaisContext = createContext({});
 
-/** Carrega um recurso da API e oferece recarregar ou trocar o dado local.
- * `versao` muda quando outra parte da tela grava algo (ex.: novo gasto) e força recarregar. */
+/**
+ * Carrega um recurso da API e oferece recarregar ou trocar o dado local.
+ * O dado fica no cache da aba (lib/dados.js): voltar à tela mostra na hora o que ela tinha e
+ * confere com a API por trás, sem o esqueleto de carregamento. `versao` muda quando outra parte da
+ * tela grava algo que a resposta da gravação não trouxe, e faz conferir de novo.
+ */
 export function useApi(path, versao = 0) {
   const iniciais = useContext(DadosIniciaisContext);
-  const [data, setData] = useState(() => iniciais[path] ?? null);
+  const [, redesenhar] = useReducer(n => n + 1, 0);
   const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(() => !(path in iniciais));
+  const [carregando, setCarregando] = useState(false);
+
+  useEffect(() => (path ? assinar(path, redesenhar) : undefined), [path]);
 
   const reload = useCallback(async () => {
     if (!path) return null;
-    setLoading(true);
+    setCarregando(true);
     try {
-      const d = await api.get(path);
-      setData(d);
+      const d = await buscar(path);
       setError(null);
       return d;
     } catch (e) {
       setError(e);
       return null;
     } finally {
-      setLoading(false);
+      setCarregando(false);
     }
   }, [path]);
 
+  // Na primeira vez, com o dado velho ou quando `versao` muda: confere com a API.
+  const versaoVista = useRef(versao);
   useEffect(() => {
-    reload();
-  }, [reload, versao]);
+    if (!path) return;
+    const mudou = versaoVista.current !== versao;
+    versaoVista.current = versao;
+    if (mudou || precisaBuscar(path)) reload();
+  }, [path, versao, reload]);
 
-  return { data, error, loading, reload, setData };
+  const setData = useCallback(
+    d => {
+      if (path) gravar(path, typeof d === 'function' ? d(guardado(path)) : d);
+    },
+    [path]
+  );
+
+  const data = (path ? guardado(path) : undefined) ?? iniciais[path] ?? null;
+  return {
+    data,
+    // Com o dado na tela, uma conferência que falhou não troca a tela pelo erro.
+    error: data ? null : error,
+    loading: !data && (carregando || !error),
+    reload,
+    setData
+  };
 }

@@ -1,4 +1,6 @@
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+/** Endereço da API (o AuthContext abre a conexão com ela antes do primeiro pedido). */
+export const ENDERECO_DA_API = BASE;
 
 let tokenProvider = async () => null;
 export const setTokenProvider = fn => {
@@ -32,13 +34,14 @@ async function tokenDaSessao() {
   }
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, cabecalhos = {}) {
   const token = await tokenDaSessao();
   let res;
   try {
     res = await fetch(BASE + '/api' + path, {
       method,
       headers: {
+        ...cabecalhos,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
@@ -62,6 +65,8 @@ export const api = {
   post: (p, b = {}) => request('POST', p, b),
   patch: (p, b = {}) => request('PATCH', p, b),
   del: p => request('DELETE', p),
+  /** Apaga e recebe o estado novo (painel e sino) em vez do 204 vazio (RFC 7240). */
+  delComEstado: p => request('DELETE', p, undefined, { Prefer: 'return=representation' }),
 
   /** Baixa um arquivo autenticado (CSV dos lançamentos, JSON com todos os dados). */
   async download(path, filename, erro = 'Não deu para gerar a planilha.') {
