@@ -18,6 +18,8 @@ import { useShell } from '../../components/app/AppShell.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useUi } from '../../context/UiContext.jsx';
 import { api } from '../../services/api.js';
+import { alterar } from '../../lib/dados.js';
+import { comItemDaLista, semItemDaLista } from '../../lib/otimista.js';
 import { brl, brlCents, km, mask, plural } from '../../lib/format.js';
 import { cx } from '../../lib/cx.js';
 import './css/lista.css';
@@ -109,10 +111,10 @@ function situacaoNoMelhor(i, melhor, totalDeMercados) {
   return null;
 }
 
-function Item({ i, last, onUpdate, onEscolherProduto, melhor, totalDeMercados }) {
+function Item({ i, last, onMudar, onRemover, onEscolherProduto, melhor, totalDeMercados }) {
   const aviso = situacaoNoMelhor(i, melhor, totalDeMercados);
   const unit = i.melhorPreco;
-  const patch = body => onUpdate(api.patch(`/lista/${i.id}`, body));
+  const patch = body => onMudar(i, body);
   return (
     <div className={cx('lista-item', last && 'lista-item--last', i.done && 'lista-item--done')}>
       <button
@@ -175,7 +177,7 @@ function Item({ i, last, onUpdate, onEscolherProduto, melhor, totalDeMercados })
           label={`Remover ${i.nome}`}
           variant="ghost"
           size="md"
-          onClick={() => onUpdate(api.del(`/lista/${i.id}`))}
+          onClick={() => onRemover(i)}
         />
       </div>
     </div>
@@ -183,7 +185,7 @@ function Item({ i, last, onUpdate, onEscolherProduto, melhor, totalDeMercados })
 }
 
 export default function Lista() {
-  const { versao, recarregar } = useShell();
+  const { versao, aposGravar } = useShell();
   const { ocultar, toast } = useUi();
   const { data: d, error, reload, setData } = useApi('/lista', versao);
   const [finalizando, setFinalizando] = useState(false);
@@ -193,14 +195,28 @@ export default function Lista() {
   if (!d) return <PageSkeleton />;
 
   // Toda ação devolve a lista recalculada; trocamos o dado local sem recarregar a página.
-  const aplicar = async promessa => {
+  // `desfazer` tira a conta otimista se a API recusar.
+  const aplicar = async (promessa, desfazer = () => {}) => {
     try {
       const r = await promessa;
       if (r) setData(r.lista || r);
     } catch (e) {
+      desfazer();
       toast(e.message, 'danger');
     }
   };
+  // Quantidade, comprado e remover mudam na tela na hora (otimista); a lista recalculada (preços
+  // e totais) chega na resposta.
+  const mudarItem = (item, campos) =>
+    aplicar(
+      api.patch(`/lista/${item.id}`, campos),
+      alterar('/lista', lista => comItemDaLista(lista, item.id, campos))
+    );
+  const removerItem = item =>
+    aplicar(
+      api.del(`/lista/${item.id}`),
+      alterar('/lista', lista => semItemDaLista(lista, item.id))
+    );
 
   const adicionar = async item => {
     await aplicar(api.post('/lista', item));
@@ -221,7 +237,8 @@ export default function Lista() {
       toast(
         `${brlCents(r.lancamentos.reduce((t, l) => t + l.valor, 0))} lançados em ${r.lancamentos.map(l => l.categoriaNome).join(' e ')}.`
       );
-      recarregar();
+      // A lista já veio na resposta; o painel e as outras telas conferem quando abrirem.
+      aposGravar(null, ['/lista']);
     } catch (e) {
       toast(e.message, 'danger');
     } finally {
@@ -260,7 +277,8 @@ export default function Lista() {
                 key={i.id}
                 i={i}
                 last={idx === d.itens.length - 1}
-                onUpdate={aplicar}
+                onMudar={mudarItem}
+                onRemover={removerItem}
                 onEscolherProduto={setSemProduto}
                 melhor={d.melhor}
                 totalDeMercados={(d.todosTotais || d.totais).length}

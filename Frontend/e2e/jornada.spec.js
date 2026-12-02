@@ -68,8 +68,31 @@ test('cadastro, aceite, cadastro guiado, lista e comparação', async ({ page })
   await novoGasto.click();
   await dialogo.getByRole('textbox', { name: 'quanto foi' }).fill('25,90');
   await dialogo.getByRole('textbox', { name: 'Onde' }).fill('Padaria');
+  // Depois de lançar, o painel se atualiza com a resposta do POST (que traz o painel e o sino):
+  // a tela não pede GET /dashboard nem GET /notificacoes de novo.
+  const pedidosDepois = [];
+  page.on('request', pedido => {
+    if (API.test(pedido.url()) && pedido.method() === 'GET')
+      pedidosDepois.push(new URL(pedido.url()).pathname);
+  });
+  const respostaDoGasto = page.waitForResponse(
+    resposta => resposta.url().endsWith('/api/lancamentos') && resposta.request().method() === 'POST'
+  );
   await dialogo.getByRole('button', { name: 'Lançar' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'R$ 25,90 lançados' })).toBeVisible();
+  await expect(page.getByText('Padaria')).toBeVisible();
+  expect((await (await respostaDoGasto).json()).painel.ultimos[0].titulo).toBe('Padaria');
+  expect(pedidosDepois.filter(caminho => /\/api\/(dashboard|notificacoes)$/.test(caminho))).toEqual(
+    []
+  );
+
+  // Passar o mouse no menu já pede os dados da tela; a tela abre com eles.
+  const metasPedidas = page.waitForRequest(pedido => pedido.url().endsWith('/api/metas'));
+  await page.getByRole('link', { name: 'Metas & limites' }).hover();
+  await metasPedidas;
+  await page.getByRole('link', { name: 'Metas & limites' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Metas & limites' })).toBeVisible();
+  await expect(page.getByText('Limites por categoria')).toBeVisible();
 
   // Lista de compras: item sem marca (sem CEP não há mercado para buscar).
   await page.getByRole('link', { name: 'Lista de compras' }).click();

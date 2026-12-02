@@ -20,6 +20,8 @@ import { useShell } from '../../components/app/AppShell.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useUi } from '../../context/UiContext.jsx';
 import { api } from '../../services/api.js';
+import { alterar } from '../../lib/dados.js';
+import { comAporte, comEstadoDaCategoria, comLimite, comMeta } from '../../lib/otimista.js';
 import { brl, mask, mesAno, moneyField, parseMoney, plural } from '../../lib/format.js';
 import { acabaEm, aporteMeta, previsaoMeta } from '../../lib/textos.js';
 import { cx } from '../../lib/cx.js';
@@ -197,7 +199,7 @@ function ExcluirMeta({ meta, onClose, onSaved }) {
   );
 }
 
-function Simular({ meta, onClose, onSaved }) {
+function Simular({ meta, onClose, onSaved, onAporte }) {
   const { toast } = useUi();
   const [aporte, setAporte] = useState(moneyField(meta.aportePorCiclo || 0));
   const [sim, setSim] = useState(null);
@@ -225,18 +227,14 @@ function Simular({ meta, onClose, onSaved }) {
       toast(e.message, 'danger');
     }
   };
-  const movimentar = async sinal => {
+  const movimentar = sinal => {
     const x = parseMoney(agora);
     if (x <= 0) return;
-    try {
-      await api.post(`/metas/${meta.id}/aportes`, { valor: x * sinal });
-      toast(
-        sinal > 0 ? `${brl(x)} guardados em ${meta.nome}.` : `${brl(x)} retirados de ${meta.nome}.`
-      );
-      onSaved();
-    } catch (e) {
-      toast(e.message, 'danger');
-    }
+    onAporte(
+      meta,
+      x * sinal,
+      sinal > 0 ? `${brl(x)} guardados em ${meta.nome}.` : `${brl(x)} retirados de ${meta.nome}.`
+    );
   };
 
   return (
@@ -300,33 +298,19 @@ function Simular({ meta, onClose, onSaved }) {
   );
 }
 
-function LimiteRow({ l, last, onChange }) {
-  const { toast } = useUi();
+function LimiteRow({ l, last, onMudar }) {
   const [valor, setValor] = useState(moneyField(l.limite));
+  // O limite que a tela mostra (o otimista, o da API ou o de volta depois de um erro) vai para o campo.
   useEffect(() => {
     setValor(moneyField(l.limite));
   }, [l.limite]);
 
-  const salvar = async () => {
+  const salvar = () => {
     const v = parseMoney(valor);
     if (v === l.limite) return;
-    try {
-      await api.patch(`/categorias/${l.id}`, { limite: v });
-      toast(`Limite de ${l.nome}: ${brl(v)}.`);
-      onChange();
-    } catch (e) {
-      toast(e.message, 'danger');
-      setValor(moneyField(l.limite));
-    }
+    onMudar(l, { limite: v }, `Limite de ${l.nome}: ${brl(v)}.`);
   };
-  const alternar = async () => {
-    try {
-      await api.patch(`/categorias/${l.id}`, { alerta80: !l.alerta80 });
-      onChange();
-    } catch (e) {
-      toast(e.message, 'danger');
-    }
-  };
+  const alternar = () => onMudar(l, { alerta80: !l.alerta80 });
 
   const nota =
     l.status === 'estourou'
@@ -374,9 +358,40 @@ function LimiteRow({ l, last, onChange }) {
 }
 
 export default function Metas() {
-  const { versao, recarregar } = useShell();
-  const { ocultar } = useUi();
+  const { versao, recarregar, aposGravar } = useShell();
+  const { ocultar, toast } = useUi();
   const { data: d, error, reload } = useApi('/metas', versao);
+
+  // Guardar ou retirar (otimista): a meta e os números do topo mudam na hora, e a meta que a API
+  // devolve fica no lugar. Se der erro, volta como estava.
+  const aportar = async (meta, valor, mensagem) => {
+    setSimular(null);
+    const desfazer = alterar('/metas', pagina => comAporte(pagina, meta.id, valor));
+    toast(mensagem);
+    try {
+      const nova = await api.post(`/metas/${meta.id}/aportes`, { valor });
+      alterar('/metas', pagina => comMeta(pagina, nova));
+      aposGravar(null, ['/metas']);
+    } catch (e) {
+      desfazer();
+      toast(e.message, 'danger');
+    }
+  };
+
+  // Limite ou aviso de 80% (otimista). A API devolve o estado da categoria no ciclo, que entra no
+  // lugar da linha.
+  const mudarLimite = async (categoria, campos, mensagem) => {
+    const desfazer = alterar('/metas', pagina => comLimite(pagina, categoria.id, campos));
+    if (mensagem) toast(mensagem);
+    try {
+      const resposta = await api.patch(`/categorias/${categoria.id}`, campos);
+      alterar('/metas', pagina => comEstadoDaCategoria(pagina, resposta.estado));
+      aposGravar(null, ['/metas']);
+    } catch (e) {
+      desfazer();
+      toast(e.message, 'danger');
+    }
+  };
   const [nova, setNova] = useState(false);
   const [simular, setSimular] = useState(null);
   const [editar, setEditar] = useState(null);
@@ -499,7 +514,7 @@ export default function Metas() {
         <SectionHead label="Limites por categoria" meta="o aviso chega antes do estouro" />
         <Card gap={0}>
           {d.limites.map((l, i) => (
-            <LimiteRow key={l.id} l={l} last={i === d.limites.length - 1} onChange={recarregar} />
+            <LimiteRow key={l.id} l={l} last={i === d.limites.length - 1} onMudar={mudarLimite} />
           ))}
         </Card>
       </div>
@@ -530,6 +545,7 @@ export default function Metas() {
       {simular ? (
         <Simular
           meta={simular}
+          onAporte={aportar}
           onClose={() => setSimular(null)}
           onSaved={() => {
             setSimular(null);

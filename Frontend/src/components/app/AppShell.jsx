@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Icon, IconButton, Logo } from '../ds/index.js';
 import { Brand } from '../Brand.jsx';
 import { Link, useRouter } from '../../lib/router.jsx';
@@ -6,6 +6,9 @@ import { useBreakpoint } from '../../hooks/useBreakpoint.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useUi } from '../../context/UiContext.jsx';
 import { api } from '../../services/api.js';
+import { alterar, envelhecer, gravar } from '../../lib/dados.js';
+import { comGastoNoPainel } from '../../lib/otimista.js';
+import { TELAS, TELAS_PRINCIPAIS, preCarregarTela } from '../../lib/telas.js';
 import { diaDeMes, hojeLabel, iniciais } from '../../lib/format.js';
 import { GastoModal } from './GastoModal.jsx';
 import { Notificacoes } from './Notificacoes.jsx';
@@ -38,7 +41,7 @@ export function AppShell({ children }) {
   const mobile = bp === 'mobile';
   const { path, navigate } = useRouter();
   const { user, setUser } = useAuth();
-  const { theme, setTheme, ocultar } = useUi();
+  const { theme, setTheme, ocultar, toast } = useUi();
   const [collapsed, setCollapsed] = useState(bp === 'tablet');
   const [drawer, setDrawer] = useState(false);
   const [modal, setModal] = useState(null);
@@ -61,6 +64,83 @@ export function AppShell({ children }) {
       .catch(() => {});
   }, [versao]);
 
+  // Depois de entrar, as telas principais já baixam (e os dados do painel e dos lançamentos), para
+  // a primeira troca de tela não esperar o arquivo nem a API.
+  useEffect(() => {
+    const espera = setTimeout(() => {
+      Object.keys(TELAS).forEach(caminho =>
+        preCarregarTela(caminho, { comDados: TELAS_PRINCIPAIS.includes(caminho) })
+      );
+    }, 1500);
+    return () => clearTimeout(espera);
+  }, []);
+
+  // O número do sino conferido por trás, depois de uma gravação que não o trouxe na resposta.
+  // Várias gravações seguidas viram uma conferência só.
+  const esperaDoSino = useRef(null);
+  const atualizarSino = useCallback(() => {
+    clearTimeout(esperaDoSino.current);
+    esperaDoSino.current = setTimeout(() => {
+      api
+        .get('/notificacoes')
+        .then(r => setNaoVistas(r.naoVistas))
+        .catch(() => {});
+    }, 800);
+  }, []);
+  useEffect(() => () => clearTimeout(esperaDoSino.current), []);
+
+  /**
+   * Depois de uma gravação: guarda o estado novo que a API devolveu (o painel, o número do sino) e
+   * marca o resto como velho. `frescos` são os caminhos que a tela já atualizou com a resposta (ou
+   * com a conta otimista): esses não são pedidos de novo. As telas abertas conferem por trás; as
+   * outras, quando abrirem. Sem esperar nada: não recarrega a página nem o sino inteiros.
+   */
+  const aposGravar = useCallback(
+    (resposta, frescos = []) => {
+      const atualizados = new Set(frescos);
+      if (resposta?.painel) {
+        gravar('/dashboard', resposta.painel);
+        atualizados.add('/dashboard');
+      }
+      envelhecer(caminho => !atualizados.has(caminho));
+      if (typeof resposta?.naoVistas === 'number') setNaoVistas(resposta.naoVistas);
+      else atualizarSino();
+    },
+    [atualizarSino]
+  );
+
+  /**
+   * Novo gasto ou entrada (otimista): o diálogo fecha, o painel já mostra o lançamento e o saldo
+   * novo, e o POST vai por trás. A resposta traz o painel de verdade e o número do sino. Se der
+   * erro, o painel volta e o diálogo abre de novo com o que a pessoa digitou e o motivo.
+   */
+  const lancarGasto = useCallback(
+    async ({ corpo, categoria, mensagem, campos }) => {
+      setModal(null);
+      const provisorio = {
+        id: `novo-${Date.now()}`,
+        titulo: corpo.titulo,
+        valor: corpo.valor,
+        tipo: corpo.tipo,
+        origem: 'manual',
+        categoriaId: corpo.categoriaId ?? null,
+        categoriaNome: categoria ? categoria.nome : 'entrada',
+        data: new Date().toISOString(),
+        quemId: user?.id,
+        quemNome: user?.nome || 'Você'
+      };
+      const desfazer = alterar('/dashboard', painel => comGastoNoPainel(painel, provisorio));
+      toast(mensagem);
+      try {
+        aposGravar(await api.post('/lancamentos', corpo));
+      } catch (erro) {
+        desfazer();
+        setModal({ tipo: corpo.tipo, inicial: campos, erroInicial: erro.message });
+      }
+    },
+    [aposGravar, toast, user?.id, user?.nome]
+  );
+
   const atual = NAV.find(n => n[0] === path) || NAV[0];
 
   const trocarTema = () => {
@@ -73,7 +153,12 @@ export function AppShell({ children }) {
   };
 
   const abrirGasto = useCallback(opts => setModal({ tipo: 'saida', ...opts }), []);
-  const recarregar = useCallback(() => setVersao(v => v + 1), []);
+  // Para as gravações cuja resposta não traz o estado novo: a tela aberta e o sino conferem com a
+  // API por trás (a tela continua mostrando o que tem), e as outras telas, quando abrirem.
+  const recarregar = useCallback(() => {
+    envelhecer();
+    setVersao(v => v + 1);
+  }, []);
   const abrirLeitor = useCallback(() => {
     setModal(null);
     setLeitor(true);
@@ -91,7 +176,9 @@ export function AppShell({ children }) {
   const planoNome = user?.planoInfo?.nome || 'Grátis';
 
   return (
-    <ShellContext.Provider value={{ abrirGasto, abrirLeitor, versao, recarregar, ocultar }}>
+    <ShellContext.Provider
+      value={{ abrirGasto, abrirLeitor, versao, recarregar, aposGravar, atualizarSino, ocultar }}
+    >
       <div className="app">
         <a href="#conteudo" className="vera-pular">
           Pular para o conteúdo
@@ -130,6 +217,10 @@ export function AppShell({ children }) {
                 <Link
                   key={to}
                   to={to}
+                  // A tela e os dados dela começam a vir antes do clique.
+                  onMouseEnter={() => preCarregarTela(to)}
+                  onFocus={() => preCarregarTela(to)}
+                  onTouchStart={() => preCarregarTela(to)}
                   className={cx('app-nav', ativo && 'app-nav--on')}
                   aria-current={ativo ? 'page' : undefined}
                   title={label}
@@ -206,9 +297,10 @@ export function AppShell({ children }) {
           {...modal}
           onLerNota={abrirLeitor}
           onClose={() => setModal(null)}
-          onSaved={() => {
+          onLancar={lancarGasto}
+          onSaved={resposta => {
             setModal(null);
-            recarregar();
+            aposGravar(resposta);
           }}
         />
       ) : null}
