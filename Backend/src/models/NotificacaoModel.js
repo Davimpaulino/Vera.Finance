@@ -29,7 +29,7 @@ export const NotificacaoModel = {
       NotaModel.pendentesVisiveis(ctx),
       CicloModel.resumo(ctx),
       MetaModel.listar(ctx.ownerUid),
-      ctx.user.email ? FamiliaModel.listar() : [],
+      FamiliaModel.comConvitePara(ctx.user.email),
       MercadoModel.dentroDoRaio(ctx.owner.local?.raioKm || 5, ctx.owner.local),
       ListaModel.listar(ctx.ownerUid)
     ]);
@@ -90,10 +90,7 @@ export const NotificacaoModel = {
           });
       });
 
-    const email = String(ctx.user.email || '').toLowerCase();
-    familias
-      .filter(familia => (familia.convitesEmails || []).includes(email))
-      .forEach(familia =>
+    familias.forEach(familia =>
         lista.push({
           id: `convite-${familia.id}`,
           tipo: 'familia',

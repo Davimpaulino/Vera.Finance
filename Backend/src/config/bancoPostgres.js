@@ -53,6 +53,8 @@ export const TABELAS_DA_RAIZ = {
 // Número fixo qualquer: dois servidores subindo juntos não criam as tabelas ao mesmo tempo.
 const TRAVA_DO_ESQUEMA = 7_341_112;
 const ERROS_DE_CONCORRENCIA = new Set(['40P01', '40001']);
+// Teto de linhas de cada parte da consulta da dica de preço (precosDaDica).
+const LIMITE_DA_DICA = 5000;
 
 /**
  * Opções do pool a partir da DATABASE_URL (sslmode=require liga o SSL).
@@ -431,6 +433,50 @@ export function criarBancoPostgres({ url, ssl } = {}) {
       return filhosComId(await banco.ler(caminho));
     },
     atualizarVarios: mapaDeCaminhos => aplicarTudo(Object.entries(mapaDeCaminhos)),
+
+    /**
+     * Só os preços que a dica do painel e do sino usa (ComparacaoModel.dica), em vez da tabela
+     * inteira: todos os do mercado de sempre e, dos produtos que ele tem pelo menos duas vezes,
+     * os de `desde` para cá nos mercados do raio. Pelo índice de (mercado_id, data), com um teto
+     * de linhas em cada parte. Vem na ordem da tabela inteira (id, byte a byte), como o listar.
+     * Fora da interface comum: o PrecoModel lê a tabela inteira nos outros bancos.
+     */
+    async precosDaDica({ mercadoId, mercadoIds, desde, limite = LIMITE_DA_DICA }) {
+      await pronto();
+      const { rows } = await pool.query(
+        `with habitual as (
+           select id, dados from precos where mercado_id = $1 order by data desc limit $4
+         ), produtos as (
+           select dados ->> 'produto' as produto from habitual group by 1 having count(*) >= 2
+         ), recentes as (
+           select p.id, p.dados from precos p
+           where p.mercado_id = any($2::text[]) and p.mercado_id <> $1 and p.data >= $3
+             and p.dados ->> 'produto' in (select produto from produtos)
+           order by p.data desc limit $4
+         )
+         select id, dados from (
+           select id, dados from habitual union all select id, dados from recentes
+         ) as juntos
+         order by id collate "C"`,
+        [mercadoId, mercadoIds, desde, limite]
+      );
+      return rows.map(linha => ({ id: linha.id, ...linha.dados }));
+    },
+
+    /**
+     * Famílias com convite pendente para o e-mail, pelo índice de convitesEmails, em vez de ler
+     * todas as famílias de todo mundo (o sino e "meus convites" faziam isso). Mesma ordem do
+     * listar. Fora da interface comum, como precosDaDica.
+     */
+    async familiasComConvite(email) {
+      await pronto();
+      const { rows } = await pool.query(
+        `select id, dados from familias where dados -> 'convitesEmails' ? $1
+         order by id collate "C"`,
+        [email]
+      );
+      return rows.map(linha => ({ id: linha.id, ...linha.dados }));
+    },
     // Fora da interface comum: usados pelo script de migração e pelos testes.
     preparar: pronto,
     fechar: () => pool.end()

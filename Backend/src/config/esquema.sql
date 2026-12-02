@@ -326,4 +326,10 @@ begin
   end loop;
 end $$;
 
+-- A dica de preço do painel e do sino (bancoPostgres.js, precosDaDica) lê só o mercado de sempre
+-- e os preços recentes dos produtos dele nos mercados do raio, pelo índice precos_mercado_data_idx
+-- da versão 1. Os convites de família (familiasComConvite) saem por este índice, sem ler todas as
+-- famílias.
+create index if not exists familias_convites_idx on familias using gin ((dados -> 'convitesEmails'));
+
 insert into esquema_versao (versao) values (2) on conflict (versao) do nothing;

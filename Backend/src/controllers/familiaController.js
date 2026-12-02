@@ -115,11 +115,8 @@ export const familiaController = {
 
   /** Convites pendentes para o e-mail de quem está logado. */
   async meusConvites({ user }) {
-    const email = String(user.email || '').toLowerCase();
-    const familias = await FamiliaModel.listar();
-    return familias
-      .filter(familia => familia.convitesEmails.includes(email))
-      .map(familia => ({ familiaId: familia.id, nome: familia.nome }));
+    const familias = await FamiliaModel.comConvitePara(user.email);
+    return familias.map(familia => ({ familiaId: familia.id, nome: familia.nome }));
   },
 
   async aceitar({ user, params }) {
