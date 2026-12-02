@@ -38,9 +38,12 @@ if (configuracao.banco.forcarMemoria) {
   modoBanco = 'rest';
 }
 
+// O adaptador sem o cache do pedido: é aqui que cada consulta chega ao banco de verdade
+// (o teste de orçamento de consultas, test/orcamentoDeConsultas.test.js, conta nele).
+const bancoDoAdaptador = banco;
 // Dentro de um pedido da API, o mesmo dado de pessoa é lido do banco uma vez só (cacheDoPedido.js).
 banco = comLeiturasPorPedido(banco);
 
 export const loginProprio = !autenticacaoFirebase;
 
-export { banco, modoBanco, autenticacaoFirebase };
+export { banco, bancoDoAdaptador, modoBanco, autenticacaoFirebase };

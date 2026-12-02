@@ -8,9 +8,10 @@ import { filhosComId, partesDoCaminho } from './caminhos.js';
 //
 // Regras, para nunca devolver dado velho:
 // - vale só dentro do pedido (app.js abre um por pedido) e acaba quando a resposta sai;
-// - guarda só os caminhos de pessoa (usuarios/...): tabelas da raiz como precos e mercados são
-//   grandes e já têm o cache delas nos models;
-// - qualquer gravação feita no pedido esvazia o cache (antes e depois de gravar);
+// - guarda os caminhos de pessoa (usuarios/...), a tabela de mercados e uma família; tabelas como
+//   precos e regioes são grandes ou já têm o cache delas nos models;
+// - uma gravação feita no pedido tira do cache o caminho gravado, o que está embaixo e o que
+//   está acima dele (antes e depois de gravar);
 // - cada leitura devolve uma cópia: quem altera o objeto lido não altera o dos outros.
 
 const armazem = new AsyncLocalStorage();
@@ -31,10 +32,17 @@ const cacheAberto = () => {
   return cache?.aberto ? cache : null;
 };
 
+// Fora das pessoas, só a tabela de mercados (o painel e o sino leem no mesmo pedido) e uma
+// família (o contexto lê a do dono).
+const guardavel = partes =>
+  (partes[0] === 'usuarios' && partes.length >= 3) ||
+  (partes[0] === 'mercados' && partes.length === 1) ||
+  (partes[0] === 'familias' && partes.length === 2);
+
 function chaveDoCaminho(caminho) {
   try {
     const partes = partesDoCaminho(caminho);
-    return partes[0] === 'usuarios' && partes.length >= 3 ? partes.join('/') : null;
+    return guardavel(partes) ? partes.join('/') : null;
   } catch {
     // Caminho inválido: o banco recusa com a mensagem certa.
     return null;
@@ -42,6 +50,39 @@ function chaveDoCaminho(caminho) {
 }
 
 const GRAVACOES = ['gravar', 'atualizar', 'mesclar', 'remover', 'adicionar', 'atualizarVarios'];
+
+/** Caminhos que uma gravação mexe: o mapa inteiro no atualizarVarios, o primeiro nos outros. */
+const caminhosDaGravacao = (nome, argumentos) =>
+  nome === 'atualizarVarios' ? Object.keys(argumentos[0] || {}) : [argumentos[0]];
+
+/**
+ * Tira do cache o que a gravação pode ter mudado: o próprio caminho, o que está embaixo dele e
+ * o que está acima (uma coleção lida inteira contém o item gravado). O resto continua valendo:
+ * gravar um lançamento não obriga a ler de novo as categorias. Caminho que não dá para entender
+ * esvazia o cache inteiro.
+ */
+function esquecer(cache, caminhos) {
+  for (const caminho of caminhos) {
+    let gravado;
+    try {
+      gravado = partesDoCaminho(caminho).join('/');
+    } catch {
+      cache.leituras.clear();
+      return;
+    }
+    if (!gravado) {
+      cache.leituras.clear();
+      return;
+    }
+    for (const chave of [...cache.leituras.keys()])
+      if (
+        chave === gravado ||
+        chave.startsWith(`${gravado}/`) ||
+        gravado.startsWith(`${chave}/`)
+      )
+        cache.leituras.delete(chave);
+  }
+}
 
 /** O mesmo banco, com as leituras de pessoa guardadas por pedido. */
 export function comLeiturasPorPedido(banco) {
@@ -62,16 +103,24 @@ export function comLeiturasPorPedido(banco) {
     return valor === null || typeof valor !== 'object' ? valor : structuredClone(valor);
   }
 
-  const envolvido = { ...banco, ler, listar: async caminho => filhosComId(await ler(caminho)) };
+  // Os outros métodos do adaptador (preparar, fechar, as consultas próprias do PostgreSQL) passam
+  // direto, procurados na hora da chamada.
+  const envolvido = {};
+  for (const [nome, valor] of Object.entries(banco))
+    envolvido[nome] =
+      typeof valor === 'function' ? (...argumentos) => banco[nome](...argumentos) : valor;
+  envolvido.ler = ler;
+  envolvido.listar = async caminho => filhosComId(await ler(caminho));
   for (const nome of GRAVACOES) {
     envolvido[nome] = async (...argumentos) => {
       const cache = cacheAberto();
-      cache?.leituras.clear();
+      const caminhos = cache ? caminhosDaGravacao(nome, argumentos) : [];
+      if (cache) esquecer(cache, caminhos);
       try {
         return await banco[nome](...argumentos);
       } finally {
         // Uma leitura que começou durante a gravação pode ter visto o dado de antes.
-        cache?.leituras.clear();
+        if (cache) esquecer(cache, caminhos);
       }
     };
   }
