@@ -4,7 +4,7 @@ import { CicloModel } from '../models/CicloModel.js';
 import { PlanoModel } from '../models/PlanoModel.js';
 import { HttpError, requireFields, toNumber } from '../utils/http.js';
 import { texto } from '../utils/validacao.js';
-import { inRange } from '../utils/dates.js';
+import { cycleFor, inRange } from '../utils/dates.js';
 import { round2, sum } from '../utils/money.js';
 
 const nomeDaMeta = valor => texto(valor, 'O nome da meta', { max: 80, obrigatorio: true });
@@ -25,6 +25,10 @@ function valorPositivo(valor, campo, mensagem) {
 // Aporte feito junto com a criação da meta (o "já guardado" do formulário): mesma data da meta.
 const JUNTO_COM_A_CRIACAO_MS = 2000;
 const reais = valor => `R$ ${valor.toFixed(2).replace('.', ',')}`;
+
+// Datas do ciclo atual do dono. É o mesmo ciclo do resumo (CicloModel.resumo), sem ler as
+// categorias, os lançamentos e os fixos só para saber as datas.
+const cicloDoDono = ctx => cycleFor(ctx.owner.ciclo?.diaVirada || 5);
 
 /**
  * Quem criou a meta. As metas gravadas antes do campo quemId não o têm: nelas vale quem fez o
@@ -101,10 +105,11 @@ export function apresentarMeta(m, ciclo) {
 export const metaController = {
   async list({ user }) {
     const ctx = await contexto(user.uid);
-    const resumo = await CicloModel.resumo(ctx);
-    const metas = (await MetaModel.listar(ctx.ownerUid, { orderBy: 'criadoEm' })).map(m =>
-      apresentarMeta(m, resumo.ciclo)
-    );
+    const [resumo, lidas] = await Promise.all([
+      CicloModel.resumo(ctx),
+      MetaModel.listar(ctx.ownerUid, { orderBy: 'criadoEm' })
+    ]);
+    const metas = lidas.map(m => apresentarMeta(m, resumo.ciclo));
     const estouradas = resumo.categorias.filter(c => c.status === 'estourou');
     return {
       metas,
@@ -151,8 +156,7 @@ export const metaController = {
         ? [{ data: new Date().toISOString(), valor: guardado, quemId: user.uid }]
         : []
     });
-    const resumo = await CicloModel.resumo(ctx);
-    return { status: 201, body: apresentarMeta(meta, resumo.ciclo) };
+    return { status: 201, body: apresentarMeta(meta, cicloDoDono(ctx)) };
   },
 
   async update({ user, params, body }) {
@@ -178,8 +182,7 @@ export const metaController = {
     if (data.alvo !== undefined && data.alvo <= 0)
       throw new HttpError(400, 'O valor da meta precisa ser maior que zero.');
     const meta = await MetaModel.atualizar(ctx.ownerUid, params.id, data);
-    const resumo = await CicloModel.resumo(ctx);
-    return apresentarMeta(meta, resumo.ciclo);
+    return apresentarMeta(meta, cicloDoDono(ctx));
   },
 
   /** Guarda (valor positivo) ou retira (valor negativo) dinheiro da meta. */
@@ -200,17 +203,15 @@ export const metaController = {
       { data: new Date().toISOString(), valor, quemId: user.uid }
     ];
     const meta = await MetaModel.atualizar(ctx.ownerUid, params.id, { aportes });
-    const resumo = await CicloModel.resumo(ctx);
-    return apresentarMeta(meta, resumo.ciclo);
+    return apresentarMeta(meta, cicloDoDono(ctx));
   },
 
   async simular({ user, params, query }) {
     const ctx = await contexto(user.uid);
     const atual = await MetaModel.buscar(ctx.ownerUid, params.id);
     if (!atual) throw new HttpError(404, 'Meta não encontrada.');
-    const resumo = await CicloModel.resumo(ctx);
     const aporte = toNumber(query.get('aporte') || atual.aportePorCiclo || 0, 'aporte');
-    const meta = apresentarMeta({ ...atual, aportePorCiclo: aporte }, resumo.ciclo);
+    const meta = apresentarMeta({ ...atual, aportePorCiclo: aporte }, cicloDoDono(ctx));
     return { aporte, ciclos: meta.ciclosRestantes, previsao: meta.previsao, falta: meta.falta };
   },
 

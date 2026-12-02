@@ -7,6 +7,7 @@ import { useUi } from './context/UiContext.jsx';
 import { metaDaPagina } from './lib/paginas.js';
 import { precisaDeLogin } from './lib/rotas.js';
 import { importarTela } from './lib/versaoNova.js';
+import { TELAS, importarCasca } from './lib/telas.js';
 import { PageSkeleton, SemConexao } from './components/Loading.jsx';
 // As páginas pré-renderizadas no build (site, entrar e cadastro) entram direto: o
 // renderToString não espera import(). O resto só baixa quando alguém logado precisa.
@@ -24,32 +25,13 @@ import Cadastro from './pages/auth/Cadastro.jsx';
 // e a tela fica no "Carregando" até a página nova chegar (src/lib/versaoNova.js).
 const sobDemanda = importar => lazy(importarTela(importar));
 // A casca do app (menu, novo gasto, notificações, leitor de nota) vem num pedaço só dela.
-const AppShell = sobDemanda(() =>
-  import('./components/app/AppShell.jsx').then(m => ({ default: m.AppShell }))
-);
+const AppShell = sobDemanda(() => importarCasca().then(m => ({ default: m.AppShell })));
 const AceiteDosTermos = sobDemanda(() => import('./pages/auth/AceiteDosTermos.jsx'));
 const Onboarding = sobDemanda(() => import('./pages/auth/Onboarding.jsx'));
-const Painel = sobDemanda(() => import('./pages/app/Painel.jsx'));
-const Lancamentos = sobDemanda(() => import('./pages/app/Lancamentos.jsx'));
-const Relatorios = sobDemanda(() => import('./pages/app/Relatorios.jsx'));
-const Metas = sobDemanda(() => import('./pages/app/Metas.jsx'));
-const Categorias = sobDemanda(() => import('./pages/app/Categorias.jsx'));
-const Comparar = sobDemanda(() => import('./pages/app/Comparar.jsx'));
-const Lista = sobDemanda(() => import('./pages/app/Lista.jsx'));
-const Familia = sobDemanda(() => import('./pages/app/Familia.jsx'));
-const Configuracoes = sobDemanda(() => import('./pages/app/Configuracoes.jsx'));
-
-const APP_PAGES = {
-  '/app': Painel,
-  '/app/lancamentos': Lancamentos,
-  '/app/relatorios': Relatorios,
-  '/app/metas': Metas,
-  '/app/categorias': Categorias,
-  '/app/comparar': Comparar,
-  '/app/lista': Lista,
-  '/app/familia': Familia,
-  '/app/configuracoes': Configuracoes
-};
+// Cada tela do app num pedaço próprio (lib/telas.js, que o menu também usa para pré-carregar).
+const APP_PAGES = Object.fromEntries(
+  Object.entries(TELAS).map(([caminho, tela]) => [caminho, sobDemanda(tela.importar)])
+);
 
 /** Acha a tag no <head> ou cria uma. */
 function tagNoHead(seletor, tag, atributos) {
@@ -81,6 +63,14 @@ export default function App() {
   useEffect(() => {
     if (user?.prefs?.tema) setTheme(user.prefs.tema);
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Numa tela do app, a casca e a tela começam a baixar já, junto com o login, em vez de uma
+  // esperar a outra (casca → tela → dados). O import repetido não baixa de novo.
+  useEffect(() => {
+    if (!TELAS[path]) return;
+    importarCasca().catch(() => {});
+    TELAS[path].importar().catch(() => {});
+  }, [path]);
 
   useEffect(() => {
     // Título, descrição, canonical e robots por página. As páginas públicas já chegam com eles no

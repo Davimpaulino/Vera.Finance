@@ -1,10 +1,19 @@
 import { banco } from '../config/banco.js';
 import { matchScore, normalize } from '../utils/text.js';
 import { resumoDaChaveDaNota } from '../utils/resumoDaNota.js';
+import { guardarComTeto } from '../utils/cache.js';
 
 const VALIDADE_DO_CACHE_MS = 60000;
 let precosEmCache = null;
 let lidoEm = 0;
+
+// A dica só usa preço fresco (até 14 dias) fora do mercado de sempre; 16 dias dão folga para o
+// fuso e para o arredondamento do dia, e a conta exata fica com a ComparacaoModel.
+const DIAS_DOS_PRECOS_DA_DICA = 16;
+// Preços da dica por mercado de sempre e mercados do raio. O painel e o sino pedem juntos: a
+// segunda chamada usa a mesma consulta (a promessa fica guardada).
+const dicasEmCache = new Map();
+const TETO_DAS_DICAS = 1000;
 
 export const PrecoModel = {
   async listar() {
@@ -16,6 +25,30 @@ export const PrecoModel = {
 
   limparCache() {
     precosEmCache = null;
+    dicasEmCache.clear();
+  },
+
+  /**
+   * Os preços que a dica do painel e do sino precisa (ComparacaoModel.dica). No PostgreSQL, uma
+   * consulta pelo índice: o mercado de sempre e os preços recentes dos produtos dele nos mercados
+   * do raio, nunca a tabela inteira (que cresce com cada busca nos sites das redes). Nos outros
+   * bancos, a tabela inteira, como antes.
+   */
+  async paraDica(mercadoId, mercadoIds) {
+    if (typeof banco.precosDaDica !== 'function') return this.listar();
+    const ids = [...new Set(mercadoIds)].sort();
+    const chave = JSON.stringify([mercadoId, ids]);
+    const guardado = dicasEmCache.get(chave);
+    if (guardado && Date.now() - guardado.em < VALIDADE_DO_CACHE_MS) return guardado.promessa;
+    const desde = new Date(Date.now() - DIAS_DOS_PRECOS_DA_DICA * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const promessa = banco.precosDaDica({ mercadoId, mercadoIds: ids, desde });
+    guardarComTeto(dicasEmCache, chave, { em: Date.now(), promessa }, TETO_DAS_DICAS);
+    promessa.catch(() => {
+      if (dicasEmCache.get(chave)?.promessa === promessa) dicasEmCache.delete(chave);
+    });
+    return promessa;
   },
 
   async adicionar(dados) {

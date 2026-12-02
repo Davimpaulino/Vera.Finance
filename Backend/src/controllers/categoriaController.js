@@ -69,7 +69,17 @@ export const categoriaController = {
     if (body.limite !== undefined) data.limite = limiteDoCorpo(body.limite);
     if (body.alerta80 !== undefined) data.alerta80 = !!body.alerta80;
     if (body.compartilhada !== undefined) data.compartilhada = !!body.compartilhada;
-    return CategoriaModel.atualizar(ctx.ownerUid, params.id, data);
+    await CategoriaModel.gravarCampos(ctx.ownerUid, params.id, data);
+    // A categoria gravada sai das categorias que o resumo do ciclo lê (a mesma consulta, pelo
+    // cache do pedido). Campo a mais: o estado dela no ciclo (uso, limite, ritmo), igual ao das
+    // listas de GET /metas e GET /categorias, para a tela trocar a linha sem pedir a página.
+    const [todas, resumo] = await Promise.all([
+      CategoriaModel.listar(ctx.ownerUid),
+      CicloModel.resumo(ctx)
+    ]);
+    const categoria = todas.find(c => c.id === params.id);
+    const estado = resumo.categorias.concat(resumo.reservas).find(c => c.id === params.id) || null;
+    return { ...categoria, estado };
   },
 
   async remove({ user, params }) {

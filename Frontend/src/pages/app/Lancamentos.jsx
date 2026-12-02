@@ -16,6 +16,8 @@ import { useShell } from '../../components/app/AppShell.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useUi } from '../../context/UiContext.jsx';
 import { api } from '../../services/api.js';
+import { alterar } from '../../lib/dados.js';
+import { semLancamento } from '../../lib/otimista.js';
 import { brl, brlCents, diaRelativo, mask, plural } from '../../lib/format.js';
 import { iconeLancamento, metaLancamento, valorLancamento } from '../../lib/textos.js';
 import './css/lancamentos.css';
@@ -26,20 +28,7 @@ const SEG = [
   ['entrada', 'Entradas']
 ];
 
-function Detalhe({ l, onClose, onDeleted }) {
-  const { toast } = useUi();
-  const [apagando, setApagando] = useState(false);
-  const apagar = async () => {
-    setApagando(true);
-    try {
-      await api.del(`/lancamentos/${l.id}`);
-      toast('Lançamento apagado.');
-      onDeleted();
-    } catch (e) {
-      toast(e.message, 'danger');
-      setApagando(false);
-    }
-  };
+function Detalhe({ l, onClose, onApagar }) {
   const linhas = [
     ['Valor', valorLancamento(l)],
     ['Categoria', l.tipo === 'entrada' ? 'Entrada' : l.categoriaNome],
@@ -67,9 +56,7 @@ function Detalhe({ l, onClose, onDeleted }) {
           key="d"
           variant="danger"
           icon="trash-2"
-          loading={apagando}
-          loadingLabel="Apagando"
-          onClick={apagar}
+          onClick={() => onApagar(l)}
         >
           Apagar
         </Button>,
@@ -91,7 +78,7 @@ function Detalhe({ l, onClose, onDeleted }) {
 }
 
 export default function Lancamentos() {
-  const { versao, recarregar } = useShell();
+  const { versao, aposGravar } = useShell();
   const { ocultar, toast } = useUi();
   const [q, setQ] = useState('');
   const [busca, setBusca] = useState('');
@@ -107,7 +94,22 @@ export default function Lancamentos() {
   }, [q]);
 
   const params = new URLSearchParams({ q: busca, categoria, tipo }).toString();
-  const { data: d, error, reload } = useApi(`/lancamentos?${params}`, versao);
+  const caminho = `/lancamentos?${params}`;
+  const { data: d, error, reload } = useApi(caminho, versao);
+
+  // Otimista: o lançamento sai da lista (e dos números do ciclo) na hora e o DELETE vai por trás,
+  // pedindo o painel e o sino novos na resposta. Se der erro, ele volta.
+  const apagar = async l => {
+    setAberto(null);
+    const desfazer = alterar(caminho, pagina => semLancamento(pagina, l));
+    toast('Lançamento apagado.');
+    try {
+      aposGravar(await api.delComEstado(`/lancamentos/${l.id}`), [caminho]);
+    } catch (e) {
+      desfazer();
+      toast(e.message, 'danger');
+    }
+  };
 
   if (error) return <PageError error={error} onRetry={reload} />;
   if (!d) return <PageSkeleton />;
@@ -226,14 +228,7 @@ export default function Lancamentos() {
       )}
 
       {aberto ? (
-        <Detalhe
-          l={aberto}
-          onClose={() => setAberto(null)}
-          onDeleted={() => {
-            setAberto(null);
-            recarregar();
-          }}
-        />
+        <Detalhe l={aberto} onClose={() => setAberto(null)} onApagar={apagar} />
       ) : null}
     </div>
   );

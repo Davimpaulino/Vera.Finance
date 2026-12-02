@@ -132,7 +132,12 @@ export const ComparacaoModel = {
   /** Dica do painel: item que mais subiu no mercado de sempre e onde está mais barato. */
   async dica(mercados, habitualId) {
     if (!habitualId) return null;
-    const todos = await PrecoModel.listar();
+    // Sem mercado no raio não há onde estar mais barato: a dica nunca sai, e nem precisa ler preços.
+    if (!mercados.length) return null;
+    const todos = await PrecoModel.paraDica(
+      habitualId,
+      mercados.map(mercado => mercado.id)
+    );
     const hoje = new Date();
     const produtos = [...new Set(todos.map(p => p.produto))];
     let best = null;

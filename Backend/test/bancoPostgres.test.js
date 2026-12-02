@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { criarBancoMemoria } from '../src/config/bancoMemoria.js';
 import { criarBancoPostgres, opcoesDeConexao } from '../src/config/bancoPostgres.js';
+import { limparValor, podar, vazio } from '../src/config/caminhos.js';
 
 // Compara o adaptador PostgreSQL com o banco em memória (a referência de comportamento).
 // Só roda com um banco de teste: DATABASE_URL_TESTE=postgres://.../vera_teste npm run test:pg
@@ -59,6 +60,122 @@ test('opções de conexão: sslmode da URL e PGSSL', () => {
     rejectUnauthorized: false
   });
   assert.equal(opcoesDeConexao('postgres://u:s@h/b?sslmode=require', 'disable').ssl, false);
+});
+
+test('opções de conexão: conexão parada fica 5 minutos (PGPOOL_OCIOSO_MS) e com keepAlive', () => {
+  const antes = process.env.PGPOOL_OCIOSO_MS;
+  try {
+    delete process.env.PGPOOL_OCIOSO_MS;
+    const padrao = opcoesDeConexao('postgres://u:s@localhost/banco', '');
+    assert.equal(padrao.idleTimeoutMillis, 5 * 60 * 1000);
+    assert.equal(padrao.keepAlive, true);
+    process.env.PGPOOL_OCIOSO_MS = '60000';
+    assert.equal(opcoesDeConexao('postgres://u:s@localhost/banco', '').idleTimeoutMillis, 60000);
+  } finally {
+    if (antes === undefined) delete process.env.PGPOOL_OCIOSO_MS;
+    else process.env.PGPOOL_OCIOSO_MS = antes;
+  }
+});
+
+/** Conta as consultas que o adaptador manda ao banco durante a operação. */
+async function consultasDe(operacao) {
+  const original = pg.Client.prototype.query;
+  let total = 0;
+  pg.Client.prototype.query = function (...args) {
+    total++;
+    return original.apply(this, args);
+  };
+  try {
+    await operacao();
+  } finally {
+    pg.Client.prototype.query = original;
+  }
+  return total;
+}
+
+test('cada gravação é uma ida só ao banco, mesmo escrevendo num trecho do documento', comBanco, async () => {
+  await postgres.remover('');
+  await postgres.ler('');
+  const idas = {
+    gravar: await consultasDe(() => postgres.gravar('usuarios/ana/perfil', { nome: 'Ana' })),
+    adicionar: await consultasDe(() => postgres.adicionar('usuarios/ana/lista', { produto: 'a' })),
+    atualizar: await consultasDe(() =>
+      postgres.atualizar('usuarios/ana/perfil', { plano: 'pro', 'prefs/tema': 'papel' })
+    ),
+    mesclar: await consultasDe(() =>
+      postgres.mesclar('usuarios/ana/perfil', { prefs: { ocultar: true } })
+    ),
+    remover: await consultasDe(() => postgres.remover('usuarios/ana/perfil/plano')),
+    atualizarVarios: await consultasDe(() =>
+      postgres.atualizarVarios({
+        'usuarios/ana/lista/x': { produto: 'b' },
+        'usuarios/ana/lista/x/done': true,
+        'usuarios/ana/metas/m1/nome': 'Viagem',
+        'precos/p1': { produto: 'Arroz', preco: 5 },
+        'mercados/m1/nome': 'A'
+      })
+    ),
+    removerColecao: await consultasDe(() => postgres.remover('usuarios/ana/metas'))
+  };
+  for (const [operacao, total] of Object.entries(idas)) assert.equal(total, 1, operacao);
+  assert.deepEqual(await postgres.ler('usuarios/ana/perfil'), {
+    nome: 'Ana',
+    prefs: { tema: 'papel', ocultar: true }
+  });
+  assert.deepEqual(await postgres.ler('usuarios/ana/lista/x'), { produto: 'b', done: true });
+  assert.equal(await postgres.ler('usuarios/ana/metas'), null);
+});
+
+// A regra que o adaptador seguia em JavaScript até a versão 2 do esquema, e que vera_definir
+// (esquema.sql) segue agora dentro do banco. Fica aqui como referência para comparar as duas.
+function aplicarNoValor(atual, sub, valor) {
+  const novo = podar(limparValor(valor));
+  if (!sub.length) return vazio(novo) ? null : novo;
+  const raiz = atual && typeof atual === 'object' ? atual : {};
+  let no = raiz;
+  sub.slice(0, -1).forEach(parte => {
+    if (!no[parte] || typeof no[parte] !== 'object') no[parte] = {};
+    no = no[parte];
+  });
+  const ultimo = sub[sub.length - 1];
+  if (vazio(novo)) delete no[ultimo];
+  else no[ultimo] = novo;
+  return podar(raiz);
+}
+
+test('vera_definir (no banco) dá o mesmo resultado da regra em JavaScript', comBanco, async () => {
+  await postgres.ler('');
+  let semente = 7;
+  const sorteio = n => {
+    semente = (semente * 16807) % 2147483647;
+    return semente % n;
+  };
+  const partes = ['a', 'b', 'c', '0', '1', '2', '5', 'x'];
+  const folha = () =>
+    [0, 1, 'texto', '', false, true, null, {}, [], 2.5][sorteio(10)];
+  function valor(fundura = 0) {
+    const tipo = fundura > 2 ? 0 : sorteio(4);
+    if (tipo === 0) return folha();
+    if (tipo === 1) return Array.from({ length: 1 + sorteio(3) }, () => valor(fundura + 1));
+    const objeto = {};
+    for (let i = 0; i <= sorteio(3); i++) objeto[partes[sorteio(partes.length)]] = valor(fundura + 1);
+    return objeto;
+  }
+  const casos = Array.from({ length: 400 }, () => ({
+    atual: podar(valor()),
+    sub: Array.from({ length: sorteio(4) }, () => partes[sorteio(partes.length)]),
+    valor: valor(1)
+  }));
+  for (const caso of casos) {
+    const esperado = aplicarNoValor(structuredClone(caso.atual), caso.sub, caso.valor);
+    const novo = podar(limparValor(caso.valor));
+    const { rows } = await cliente.query('select vera_definir($1::jsonb, $2::text[], $3::jsonb) as v', [
+      caso.atual === null ? null : JSON.stringify(caso.atual),
+      caso.sub,
+      vazio(novo) ? null : JSON.stringify(novo)
+    ]);
+    assert.deepEqual(rows[0].v, esperado, JSON.stringify(caso));
+  }
 });
 
 test('perfil: gravar, ler subcampo, mesclar e atualizar dentro do jsonb', comBanco, async () => {

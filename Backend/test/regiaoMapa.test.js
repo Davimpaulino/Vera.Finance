@@ -197,10 +197,15 @@ test('os cantos do retângulo não ficam guardados: a região é a mesma do cír
   respostas = [{ corpo: { elements: [dentro, canto] } }];
   const mercados = await RegiaoModel.mercadosPerto(centro, 5);
   assert.deepEqual(mercados.map(mercado => mercado.nome), ['Dentro']);
-  const regioes = (await banco.ler('regioes')) || {};
-  const guardada = Object.values(regioes).find(regiao =>
-    Object.values(regiao.lista || {}).some(mercado => mercado.nome === 'Dentro')
-  );
+  // A região é gravada em segundo plano (a resposta não espera o banco): no PostgreSQL a gravação
+  // pode chegar depois desta leitura, então espera um pouco por ela.
+  const comDentro = regiao =>
+    Object.values(regiao.lista || {}).some(mercado => mercado.nome === 'Dentro');
+  let guardada;
+  for (let tentativa = 0; tentativa < 50 && !guardada; tentativa++) {
+    if (tentativa) await new Promise(resolve => setTimeout(resolve, 20));
+    guardada = Object.values((await banco.ler('regioes')) || {}).find(comDentro);
+  }
   assert.ok(guardada, 'a região foi guardada');
   assert.deepEqual(Object.values(guardada.lista).map(mercado => mercado.nome), ['Dentro']);
 });

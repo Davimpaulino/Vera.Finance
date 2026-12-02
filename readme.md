@@ -44,6 +44,8 @@ não tem vínculo com as redes de supermercado citadas.
   - [Páginas das cidades](#páginas-das-cidades)
 - [Planos](#planos)
 - [Desempenho do site](#desempenho-do-site)
+- [Desempenho da API e do app](#desempenho-da-api-e-do-app)
+  - [Orçamento de consultas](#orçamento-de-consultas)
 - [O que o navegador guarda](#o-que-o-navegador-guarda)
 - [Dependências](#dependências)
 - [Integração contínua](#integração-contínua)
@@ -205,6 +207,9 @@ flowchart LR
   4. Conta de serviço do Firebase: Realtime Database pelo Admin SDK (`bancoAdmin.js`) e login pelo
      Firebase Auth.
   5. Sem conta de serviço: Realtime Database pela API REST (`bancoRest.js`).
+- **Cache do pedido**: dentro de um pedido, o mesmo dado de pessoa é lido do banco uma vez só
+  (`src/config/cacheDoPedido.js`, aberto por pedido no `app.js`). Veja
+  [Desempenho da API e do app](#desempenho-da-api-e-do-app).
 - **Login**: a API aceita dois tipos de token. O token do Firebase Authentication (e-mail e senha,
   Google, Apple) e o token do login próprio (legado), assinado com `SEGREDO_LOGIN` e válido por 30
   dias. Um e-mail é sempre uma conta só, venha de onde vier (`ContaModel.js`).
@@ -212,8 +217,9 @@ flowchart LR
 ### Frontend (`Frontend/`)
 
 - **React 19 + Vite 7**, sem biblioteca de rotas: o roteador é `src/lib/router.jsx` e as páginas
-  do app carregam sob demanda (`sobDemanda` em `src/App.jsx`). O Firebase e o texto da ajuda e do
-  blog também vêm em pedaços separados (veja [Desempenho do site](#desempenho-do-site)).
+  do app carregam sob demanda (`src/lib/telas.js`, com `sobDemanda` em `src/App.jsx`). O Firebase
+  e o texto da ajuda e do blog também vêm em pedaços separados (veja
+  [Desempenho do site](#desempenho-do-site)).
 - **Design system** em `src/components/ds` (botões, campos, cartões, tabelas, ícones do Bootstrap
   Icons) e tokens de cor, tipografia e espaço em `src/css`. Guia em [docs/marca.md](docs/marca.md).
 - **Pré-renderização**: `npm run build` faz o build do Vite, um build SSR de
@@ -222,6 +228,9 @@ flowchart LR
   app em `dist/app.html`.
 - **PWA**: `public/manifest.webmanifest` e `public/sw.js` (detalhes no
   [deploy](#app-instalável-pwa)).
+- **Dados no navegador**: as respostas GET do app ficam num cache da aba (`src/lib/dados.js`, usado
+  pelo `useApi`), e as gravações atualizam a tela na hora (`src/lib/otimista.js`). Veja
+  [Desempenho da API e do app](#desempenho-da-api-e-do-app).
 - **Login no navegador**: Firebase Authentication (`src/services/firebase.js`,
   `configuracaoFirebase.js` e `servicoDeLogin.js`), com o login próprio da API como plano B para as
   contas antigas.
@@ -337,11 +346,15 @@ npm run test:e2e                  # Playwright: testes de ponta a ponta em e2e/
 npm run build                     # o build também confere (ícones, artigos, service worker)
 ```
 
+O `npm test` do Backend inclui o [orçamento de consultas](#orçamento-de-consultas): ele falha se o
+painel, o novo gasto, a lista ou o cadastro guiado passarem a fazer mais consultas ao banco (ou mais
+idas em série) do que o combinado.
+
 O CI roda o `npm test` do Backend e do Frontend e o build do Frontend. O `npm run test:e2e` roda
 só na máquina de quem desenvolve.
 
 - `npm test` (Frontend) cobre `src/lib` (formatação, páginas, roteador, site, recarga depois de
-  deploy), o seletor de produto, os textos legais, o aceite dos termos, os campos e o diálogo do
+  deploy, o cache das respostas e as contas otimistas), o seletor de produto, os textos legais, o aceite dos termos, os campos e o diálogo do
   design system, o estado "Sem conexão" (com as saídas), o "Ver o painel", a moldura do site
   (rodapé fora do `<main>`, com o Instagram e o WhatsApp), as páginas das cidades, os contatos
   (iguais no `index.html`, no `llms.txt` e nos modelos de e-mail) e a lista de ícones.
@@ -351,8 +364,9 @@ só na máquina de quem desenvolve.
   é simulado como "login não ligado", então o cadastro segue pelo login próprio da API.
 - O `npm run test:e2e` refaz o `dist/` apontando para a API de teste. Não publique esse `dist/` à
   mão.
-- O e2e percorre cadastro (com o aceite dos termos), cadastro guiado, painel, novo gasto, lista de
-  compras, comparar, sair da conta (com e sem rede) e a aba aberta durante um deploy. Ele roda o
+- O e2e percorre cadastro (com o aceite dos termos), cadastro guiado, painel, novo gasto (o painel
+  se atualiza com a resposta do POST, sem pedir `/dashboard` nem `/notificacoes` de novo), o
+  pré-carregamento do menu, lista de compras, comparar, sair da conta (com e sem rede) e a aba aberta durante um deploy. Ele roda o
   axe-core (WCAG 2.1 AA) em cada tela nos temas tinta e papel e confere que as páginas do site não
   baixam o Firebase.
 - A API aceita 5 cadastros por hora por IP, e todos os testes saem do mesmo IP. A rodada inteira
@@ -387,6 +401,7 @@ formato.
 | `DATABASE_URL` | Não | PostgreSQL. Com ela, os dados vão para o PostgreSQL e o login continua como está. A senha do banco vai dentro dela: a API nunca mostra esse valor no log. | `postgresql://usuario:senha@host/banco?sslmode=require` |
 | `PGSSL` | Não | Força o SSL do PostgreSQL: `require`, `no-verify` ou `disable`. Sem ela, vale o `sslmode` da `DATABASE_URL`. | `require` |
 | `PGPOOL_MAX` | Não | Máximo de conexões abertas com o PostgreSQL. Padrão: 10. | `10` |
+| `PGPOOL_OCIOSO_MS` | Não | Quanto tempo (ms) uma conexão parada fica aberta antes de o pool fechá-la. Padrão: 300000 (5 minutos). Abrir outra custa umas cinco idas e voltas ao banco. | `300000` |
 | `BANCO` | Não | `memoria` força o banco em memória (desenvolvimento e testes). | `memoria` |
 | `PORT` | Não | Porta da API. O Render define sozinho. Padrão: 4000. | `4000` |
 | `TZ` | Não | Fuso horário das datas. Padrão: `America/Sao_Paulo`. | `America/Sao_Paulo` |
@@ -638,8 +653,8 @@ com o HTML da casca.
   pegar o build novo (`src/lib/versaoNova.js`).
 - Se falhar de novo em menos de 60 s, não é deploy: aparece "Sem conexão", e o "Tentar de novo"
   recarrega a página.
-- Por isso, tela nova do app que for lazy usa `sobDemanda(() => import(...))` em `src/App.jsx`, e
-  não o `lazy` puro.
+- Por isso, tela nova do app entra em `src/lib/telas.js` e o `src/App.jsx` a carrega com
+  `sobDemanda`, e não com o `lazy` puro.
 
 ### Avisar os buscadores (IndexNow)
 
@@ -703,6 +718,11 @@ Firebase continua: o login usa o Firebase Authentication.
   (categorias, lançamentos, lista, metas, notas e fixos, separados pela coluna `colecao`); as demais
   coleções (`contas`, `precos`, `familias`...) têm tabela própria. Apagar uma pessoa apaga tudo
   dela (cascata). Caminho sem tabela própria vai para `documentos`, sem perder dado.
+- Toda gravação é uma consulta só: a função `vera_gravar` (versão 2 do `esquema.sql`) trava os
+  documentos, aplica cada trecho no jsonb dentro do banco (`vera_definir`, a mesma regra do banco
+  em memória, conferida em `test/bancoPostgres.test.js`) e grava, numa transação. A dica de preço e
+  os convites de família têm consultas próprias, por índice (`precosDaDica` e
+  `familiasComConvite`); nos outros bancos, o model filtra a tabela inteira, como antes.
 
 ### 1. Criar o banco (grátis, no Neon)
 
@@ -1272,8 +1292,116 @@ começado. Depois dessa data, o perfil é lido como plano grátis (`PlanoModel.e
   Para um ícone novo, basta pô-lo em `icons.js`. Se o nome não existir no Bootstrap Icons, o build e
   o `npm test` falham.
 - As imagens dos celulares da home são WebP sem perda, e só as do tema atual são baixadas.
-- Telas novas do app que forem lazy usam `sobDemanda(() => import(...))` em `src/App.jsx`, e não o
-  `lazy` puro (veja [Deploy com a aba aberta](#deploy-com-a-aba-aberta)).
+- Tela nova do app entra em `src/lib/telas.js` (o pedaço de JavaScript e o GET que ela faz ao
+  abrir). O `src/App.jsx` a carrega com `sobDemanda`, e não com o `lazy` puro (veja
+  [Deploy com a aba aberta](#deploy-com-a-aba-aberta)), e o menu a pré-carrega.
+
+---
+
+## Desempenho da API e do app
+
+A auditoria de 02/12/2026 mediu que o tempo das telas era quase todo **espera do banco**: com a API
+nos EUA e o banco em São Paulo, cada consulta custa ~130 ms de ida e volta, e as rotas faziam as
+consultas uma depois da outra (o painel, 9 em série; o cadastro guiado, 101). A etapa 1 da reforma
+mexeu só no código, sem mudar o que a tela mostra nem o formato das respostas (só há campos a
+mais).
+
+**Banco (`Backend/src/config/bancoPostgres.js` e `esquema.sql`, versão 2)**
+
+- Cada gravação (`gravar`, `atualizar`, `mesclar`, `remover`, `adicionar`,
+  `atualizarVarios`) é **uma consulta**: `select vera_gravar(travas, lotes)`. Antes eram cinco
+  idas (BEGIN, trava, garantir a pessoa, INSERT, COMMIT) e mais uma para ler a linha quando a
+  gravação era num trecho do documento. As garantias são as mesmas: tudo ou nada, e duas gravações
+  no mesmo documento ao mesmo tempo não se perdem (trava por documento, em ordem).
+- O pool deixa a conexão parada aberta por 5 minutos (`PGPOOL_OCIOSO_MS`), com `keepAlive`. Com
+  30 s, o primeiro toque depois de uma pausa abria uma conexão nova (~0,65 s) para cada consulta
+  em paralelo.
+- A dica de preço do painel e do sino não lê mais a tabela `precos` inteira (15,6 MB com 50 mil
+  preços): lê só o mercado de sempre e os preços dos últimos 16 dias dos produtos dele nos mercados
+  do raio, pelo índice `precos_mercado_data_idx`, com teto de linhas (9 ms com 50 mil preços). O
+  resultado é o mesmo da conta com a tabela inteira (`test/dica.test.js`, nos dados de teste e numa
+  base sorteada). Os convites de família saem pelo índice `familias_convites_idx`.
+
+**API**
+
+- **Cache do pedido** (`cacheDoPedido.js`): o perfil lido no aceite dos termos serve o contexto, e
+  o resumo do ciclo atual e do anterior reaproveitam as categorias, os lançamentos e os fixos. Uma
+  gravação no pedido esquece só o caminho gravado (e o que está acima e abaixo dele).
+- **Em paralelo**: depois do perfil, o painel e o sino pedem tudo numa leva só. Os lançamentos
+  recorrentes são conferidos de uma vez (antes, uma leitura por gasto fixo) e gravados numa
+  gravação. O cadastro guiado lê tudo junto e grava tudo num `atualizarVarios`.
+- **Gravação devolve o estado novo** (campos a mais):
+  - `POST /lancamentos` e `POST /notas/:id/confirmar`: `painel` (o mesmo do `GET /dashboard`) e
+    `naoVistas` (o número do sino);
+  - `DELETE /lancamentos/:id` com o cabeçalho `Prefer: return=representation` (RFC 7240):
+    `{ id, painel, naoVistas }` em vez do `204`, que segue sendo a resposta sem o cabeçalho;
+  - `PATCH /categorias/:id`: `estado`, o estado da categoria no ciclo (o mesmo das listas de
+    `GET /metas` e `GET /categorias`);
+  - as metas e a lista já devolviam a meta e a lista novas.
+
+**App (`Frontend/`)**
+
+- **Cache das respostas GET** (`src/lib/dados.js`, por baixo do `useApi`): voltar a uma tela mostra
+  na hora o que ela tinha e confere com a API por trás (stale-while-revalidate, 30 s de validade),
+  sem o esqueleto de carregamento. Fica só na memória da aba e sai ao sair da conta.
+- **Pré-carregamento** (`src/lib/telas.js`): passar o mouse, focar ou tocar num item do menu já
+  baixa a tela e pede os dados dela; depois de entrar, as telas principais baixam sozinhas. Os dados
+  da tela aberta saem junto com o perfil (`/me`), e a casca e a tela baixam junto com o login (antes
+  era sessão → perfil → casca → tela → dados, um depois do outro). A conexão com a API abre antes do
+  primeiro pedido (`preconnect`).
+- **Gravação otimista** (`src/lib/otimista.js`): novo gasto, apagar lançamento, guardar ou retirar
+  da meta, mudar limite e mexer nos itens da lista aparecem na tela na hora; a resposta da API (com
+  o estado novo) fica no lugar, e se der erro a tela volta como estava (no novo gasto, o diálogo
+  reabre com o que foi digitado e o motivo). Depois de gravar, a tela não pede a página e o sino de
+  novo: as outras telas ficam marcadas como velhas e conferem quando abrirem.
+
+**Medidas** (script da auditoria, API e PostgreSQL locais com 130 ms por consulta, como entre a API
+nos EUA e o banco em São Paulo; e 2 ms, como na mesma região; mesmo cenário: 4 fixos, 7 categorias,
+40 lançamentos, 2 metas):
+
+| Ação | Antes, 130 ms | Depois, 130 ms | Antes, 2 ms | Depois, 2 ms | Consultas antes → depois |
+|---|---|---|---|---|---|
+| Painel (pool aberto) | 1,18–1,32 s (1,84 s abrindo conexões) | **0,27 s** | 26 ms | 8 ms | 18 → 7 |
+| Painel depois de 31 s parado | 3,15 s | **0,27 s** | — | — | 18 → 7 |
+| Sino (pool aberto) | 0,40 s | 0,27 s | 11 ms | 8 ms | 11 → 9 |
+| Lançamentos | 1,19 s | 0,27 s | 25 ms | 7 ms | 12 → 4 |
+| Novo gasto (POST) | 1,05 s, e depois o painel e o sino: ~1,8 s | **0,66 s, já com o painel e o sino** (na tela: na hora) | 20 ms | 18 ms | 8 → 11 (com o painel) |
+| Guardar na meta | 1,45 s | 0,53 s (na tela: na hora) | 30 ms | 12 ms | 13 → 4 |
+| Mudar limite | 1,31 s | 0,53 s, já com o estado (na tela: na hora) | 27 ms | 12 ms | 10 → 6 |
+| Relatórios | 1,18 s | 0,27 s | 27 ms | 8 ms | 22 → 4 |
+| Trocar tema (`PATCH /me`) | 0,92 s | 0,40 s | 18 ms | 10 ms | 7 → 3 |
+| **Concluir o cadastro guiado** | **13,4 s** | **1,19 s** | 281 ms | 33 ms | **101 → 6** |
+| Cadastro por senha | 2,3 s | 1,1 s | 107 ms | 71 ms | 17 → 8 |
+
+O que continua: a ida e volta do navegador até a API, o sono do Render Free e do Neon Free, e a
+lista de compras e o Comparar, que ainda leem a tabela `precos` inteira (com 60 s de cache) para
+achar o produto pelo nome.
+
+### Orçamento de consultas
+
+`Backend/test/orcamentoDeConsultas.test.js` chama as rotas principais com a conta de teste e conta,
+no adaptador do banco (`bancoDoAdaptador`, depois do cache do pedido), **quantas consultas** chegam
+ao banco e **quantas idas em série** elas somam (consultas em paralelo contam uma ida). Passou do
+combinado (a tabela `ORCAMENTO` no começo do arquivo), o teste falha. Roda no `npm test` (memória)
+e no `npm run test:pg`, onde também confere as consultas SQL que saem pelo driver.
+
+| Rota | Consultas | Idas em série |
+|---|---|---|
+| `GET /dashboard` (conta no modo família, com dica de preço) | até 10 | até 4 |
+| `GET /dashboard` (conta sem família) | até 8 | até 2 |
+| `GET /notificacoes` | até 11 | até 3 |
+| `GET /lancamentos` | até 6 | até 3 |
+| `POST /lancamentos` (já com o painel e o sino) | até 14 | até 6 |
+| `DELETE /lancamentos/:id` com `Prefer` | até 14 | até 6 |
+| `PATCH /categorias/:id` | até 8 | até 5 |
+| `POST /metas/:id/aportes` | até 6 | até 5 |
+| `GET /lista`, `POST /lista`, `PATCH /lista/:id` | até 11, 13, 12 | até 5, 6, 6 |
+| `POST /onboarding` (cadastro guiado) | até 8 | até 5 |
+
+- `ORCAMENTO_DETALHE=1 npm test -- test/orcamentoDeConsultas.test.js` mostra cada consulta de cada
+  rota e a ida em que ela saiu.
+- `ORCAMENTO_SO_MEDIR=1` só mede e mostra, sem conferir: serve para combinar um orçamento novo. Só
+  aumente um número com um motivo (e diga qual no commit); o normal é a rota caber no que já está.
 
 ---
 

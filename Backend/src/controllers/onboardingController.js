@@ -9,7 +9,10 @@ import { MercadoModel } from '../models/MercadoModel.js';
 import { PlanoModel } from '../models/PlanoModel.js';
 import { GeoModel } from '../models/GeoModel.js';
 import { origemDaBuscaOuCep } from './mercadoController.js';
-import { materializarRecorrentes } from '../models/RecorrenteModel.js';
+import { LancamentoModel } from '../models/LancamentoModel.js';
+import { recorrentesQueFaltam } from '../models/RecorrenteModel.js';
+import { banco } from '../config/banco.js';
+import { achatarEmCaminhos, gerarId } from '../config/caminhos.js';
 import { HttpError, toNumber } from '../utils/http.js';
 import { round2, sum } from '../utils/money.js';
 import {
@@ -141,8 +144,28 @@ export const onboardingController = {
         `Dá para ter até ${MAXIMO_DE_CATEGORIAS} categorias, contando as dos gastos fixos.`
       );
 
-    await UsuarioModel.criarSeNaoExistir(user.uid, { nome: user.name, email: user.email });
-    await Promise.all([CategoriaModel.removerTodos(user.uid), FixoModel.removerTodos(user.uid)]);
+    // Tudo o que o cadastro precisa ler sai de uma vez, em paralelo com a consulta do CEP. Depois,
+    // uma gravação só: apaga as categorias e os fixos antigos, cria os novos, atualiza o perfil e
+    // abre o ciclo com os recorrentes. Antes eram ~100 consultas, uma depois da outra (13 s com o
+    // banco a 130 ms).
+    const uid = user.uid;
+    const [perfil, categoriasAntigas, fixosAntigos, lancamentos, ondeMora] = await Promise.all([
+      UsuarioModel.criarSeNaoExistir(uid, { nome: user.name, email: user.email }),
+      CategoriaModel.listar(uid),
+      FixoModel.listar(uid),
+      LancamentoModel.listar(uid),
+      localizarCep(local)
+    ]);
+    const agora = new Date().toISOString();
+    const caminhos = {};
+    categoriasAntigas.forEach(c => (caminhos[CategoriaModel.caminho(uid, c.id)] = null));
+    fixosAntigos.forEach(f => (caminhos[FixoModel.caminho(uid, f.id)] = null));
+    const criar = (modelo, dados) => {
+      const id = gerarId();
+      const documento = { ...dados, criadoEm: agora };
+      caminhos[modelo.caminho(uid, id)] = documento;
+      return { id, ...documento };
+    };
 
     // Categorias dos fixos (Casa, Assinaturas…) com limite igual à soma deles.
     // Map, não objeto: um nome como "__proto__" ou "constructor" é só um nome.
@@ -155,7 +178,7 @@ export const onboardingController = {
     for (const c of categorias) {
       criadas.set(
         c.nome,
-        await CategoriaModel.criar(user.uid, {
+        criar(CategoriaModel, {
           nome: c.nome,
           icon: iconeDaCategoria(c.icon, 'wallet'),
           limite: c.limite,
@@ -170,7 +193,7 @@ export const onboardingController = {
       if (criadas.has(nome)) continue;
       criadas.set(
         nome,
-        await CategoriaModel.criar(user.uid, {
+        criar(CategoriaModel, {
           nome,
           icon: Object.hasOwn(ICONE_FIXO, nome) ? ICONE_FIXO[nome] : 'wallet',
           limite,
@@ -181,9 +204,9 @@ export const onboardingController = {
         })
       );
     }
-    for (const f of fixos) {
+    const fixosNovos = fixos.map(f => {
       const cat = criadas.get(f.categoria);
-      await FixoModel.criar(user.uid, {
+      return criar(FixoModel, {
         nome: f.nome,
         icon:
           f.icon || (Object.hasOwn(ICONE_FIXO, f.categoria) ? ICONE_FIXO[f.categoria] : 'repeat'),
@@ -192,11 +215,12 @@ export const onboardingController = {
         dia: f.dia,
         valor: f.valor
       });
-    }
+    });
 
     const assinatura =
       plano !== 'gratis' ? { plano, desde: new Date().toISOString(), cancelada: false } : null;
-    const atualizado = await UsuarioModel.atualizar(user.uid, {
+    // Mesma mescla do UsuarioModel.atualizar, campo a campo dentro do perfil.
+    const mudancas = {
       onboardingCompleto: true,
       plano,
       assinatura,
@@ -207,14 +231,25 @@ export const onboardingController = {
         frequencia: renda.frequencia || 'Uma vez por mês'
       },
       local: {
-        ...(await localizarCep(local)),
+        ...ondeMora,
         cep: local.cep || '',
         raioKm: local.raioKm || 5,
         mercados: local.mercados || [],
         mercadoHabitual: (local.mercados || [])[0] || null
-      }
-    });
-    await materializarRecorrentes(atualizado, user.uid);
+      },
+      atualizadoEm: agora
+    };
+    for (const [campo, valor] of Object.entries(achatarEmCaminhos(mudancas)))
+      caminhos[`usuarios/${uid}/perfil/${campo}`] = valor;
+
+    // O ciclo abre com a renda e os fixos que já venceram, como o painel faria na primeira vez.
+    const dono = { ...perfil, ciclo: { ...perfil.ciclo, ...mudancas.ciclo } };
+    Object.assign(
+      caminhos,
+      recorrentesQueFaltam(dono, uid, { fixos: fixosNovos, cats: [...criadas.values()], lancamentos })
+    );
+    await banco.atualizarVarios(caminhos);
+    const atualizado = await UsuarioModel.buscar(uid);
     return { status: 201, body: atualizado };
   }
 };

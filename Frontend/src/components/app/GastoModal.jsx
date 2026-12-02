@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Input, Modal, MoneyInput, Select } from '../ds/index.js';
 import { api } from '../../services/api.js';
+import { buscar, guardado, precisaBuscar } from '../../lib/dados.js';
 import { useUi } from '../../context/UiContext.jsx';
 import { brl, brlCents, hojeLabel, moneyField, parseMoney } from '../../lib/format.js';
 import './css/gasto-modal.css';
@@ -8,27 +9,46 @@ import './css/gasto-modal.css';
 /**
  * Novo gasto, nova entrada ou confirmação de nota fiscal lida.
  * `nota` preenche o modal e, ao lançar, confirma a nota em vez de criar um lançamento solto.
+ * O novo gasto e a entrada vão para `onLancar` (a casca lança sem esperar a API, veja AppShell);
+ * `inicial` e `erroInicial` reabrem o diálogo como estava quando a API recusou.
  */
-export function GastoModal({ tipo = 'saida', nota, onLerNota, onClose, onSaved }) {
+export function GastoModal({
+  tipo = 'saida',
+  nota,
+  inicial,
+  erroInicial,
+  onLerNota,
+  onClose,
+  onLancar,
+  onSaved
+}) {
   const { toast } = useUi();
   const entrada = tipo === 'entrada';
-  const [valor, setValor] = useState(nota ? moneyField(nota.valor) : '');
-  const [titulo, setTitulo] = useState(nota ? nota.estabelecimento : entrada ? 'Salário' : '');
-  const [categoriaId, setCategoriaId] = useState('');
+  const [valor, setValor] = useState(nota ? moneyField(nota.valor) : (inicial?.valor ?? ''));
+  const [titulo, setTitulo] = useState(
+    nota ? nota.estabelecimento : (inicial?.titulo ?? (entrada ? 'Salário' : ''))
+  );
+  const [categoriaId, setCategoriaId] = useState(inicial?.categoriaId || '');
   const [categorias, setCategorias] = useState([]);
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(erroInicial || '');
   const [salvando, setSalvando] = useState(false);
 
+  // As categorias guardadas (lib/dados.js) aparecem na hora; velhas, são conferidas por trás.
   useEffect(() => {
     if (entrada) return;
-    api
-      .get('/categorias')
-      .then(r => {
-        const todas = r.categorias.concat(r.reservas);
-        setCategorias(todas);
-        setCategoriaId(c => c || (todas[0] && todas[0].id) || '');
-      })
-      .catch(e => setErro(e.message));
+    const usar = r => {
+      const todas = r.categorias.concat(r.reservas);
+      setCategorias(todas);
+      setCategoriaId(c => c || (todas[0] && todas[0].id) || '');
+    };
+    const jaTem = guardado('/categorias');
+    if (jaTem) usar(jaTem);
+    if (!jaTem || precisaBuscar('/categorias'))
+      buscar('/categorias')
+        .then(usar)
+        .catch(e => {
+          if (!jaTem) setErro(e.message);
+        });
   }, [entrada]);
 
   const cat = categorias.find(c => c.id === categoriaId);
@@ -52,27 +72,33 @@ export function GastoModal({ tipo = 'saida', nota, onLerNota, onClose, onSaved }
       setErro('Diga onde foi o gasto.');
       return;
     }
-    setSalvando(true);
-    try {
-      if (nota)
-        await api.post(`/notas/${nota.id}/confirmar`, {
-          categoriaId,
-          valor: v,
-          titulo: titulo.trim()
-        });
-      else
-        await api.post('/lancamentos', {
+    const mensagem = entrada
+      ? `Entrada de ${brlCents(v)} lançada.`
+      : `${brlCents(v)} lançados em ${cat ? cat.nome : 'gasto'}.`;
+    if (!nota) {
+      onLancar({
+        corpo: {
           titulo: titulo.trim(),
           valor: v,
           tipo,
           categoriaId: entrada ? undefined : categoriaId
-        });
-      toast(
-        entrada
-          ? `Entrada de ${brlCents(v)} lançada.`
-          : `${brlCents(v)} lançados em ${cat ? cat.nome : 'gasto'}.`
-      );
-      onSaved();
+        },
+        categoria: entrada ? null : cat,
+        mensagem,
+        campos: { valor, titulo, categoriaId }
+      });
+      return;
+    }
+    setSalvando(true);
+    try {
+      // A resposta traz o painel e o número do sino já com o lançamento da nota.
+      const resposta = await api.post(`/notas/${nota.id}/confirmar`, {
+        categoriaId,
+        valor: v,
+        titulo: titulo.trim()
+      });
+      toast(mensagem);
+      onSaved(resposta);
     } catch (err) {
       setErro(err.message);
     } finally {

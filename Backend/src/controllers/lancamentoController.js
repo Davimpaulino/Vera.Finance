@@ -3,6 +3,7 @@ import { CicloModel } from '../models/CicloModel.js';
 import { LancamentoModel, TIPOS, ORIGENS } from '../models/LancamentoModel.js';
 import { CategoriaModel } from '../models/CategoriaModel.js';
 import { materializarRecorrentes } from '../models/RecorrenteModel.js';
+import { painelEAvisos } from './dashboardController.js';
 import { HttpError, requireFields, toNumber } from '../utils/http.js';
 import { idValido, texto } from '../utils/validacao.js';
 import { normalize } from '../utils/text.js';
@@ -131,16 +132,21 @@ export const lancamentoController = {
       quemId: user.uid,
       quemNome: ctx.user.nome || 'Você'
     });
-    return { status: 201, body: lanc };
+    // Além do lançamento, o painel e o contador do sino já com ele (campos a mais na resposta).
+    return { status: 201, body: { ...lanc, ...(await painelEAvisos(ctx)) } };
   },
 
-  async remove({ user, params }) {
+  async remove({ req, user, params }) {
     const ctx = await contexto(user.uid);
     const l = await LancamentoModel.buscar(ctx.ownerUid, params.id);
     if (!l) throw new HttpError(404, 'Lançamento não encontrado.');
     if (!ctx.isDono && l.quemId !== user.uid)
       throw new HttpError(403, 'Só quem lançou pode apagar.');
     await LancamentoModel.remover(ctx.ownerUid, params.id);
+    // Quem manda "Prefer: return=representation" (RFC 7240) recebe o painel e o sino já sem o
+    // lançamento, como no novo gasto. Sem o cabeçalho, segue o 204 de sempre.
+    if (/\breturn=representation\b/.test(req.headers.prefer || ''))
+      return { status: 200, body: { id: params.id, ...(await painelEAvisos(ctx)) } };
     return { status: 204 };
   },
 

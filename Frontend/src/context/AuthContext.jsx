@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { servicoDeLogin } from '../services/servicoDeLogin.js';
-import { api, setAoPedirAceite } from '../services/api.js';
+import { ENDERECO_DA_API, api, setAoPedirAceite } from '../services/api.js';
+import { esquecerTudo } from '../lib/dados.js';
+import { preCarregarTela } from '../lib/telas.js';
 import { useRouter } from '../lib/router.jsx';
 import { precisaDeLogin } from '../lib/rotas.js';
 import { recarregarAPagina } from '../lib/versaoNova.js';
@@ -26,6 +28,21 @@ export function AuthProvider({ children }) {
   // O SDK do Firebase não baixou (erro com `recarregar`, veja servicoDeLogin): aí o
   // "Tentar de novo" recarrega a página em vez de pedir o mesmo arquivo outra vez.
   const recarregarAoTentar = useRef(false);
+  // A tela aberta quando a sessão confirma: os dados dela já são pedidos junto com o perfil.
+  const caminhoAtual = useRef(path);
+  caminhoAtual.current = path;
+
+  // Com o login ligado, a conexão com a API (DNS, TLS) abre já, antes do primeiro pedido.
+  useEffect(() => {
+    if (!ligado || typeof document === 'undefined') return;
+    if (document.head.querySelector('link[rel="preconnect"][data-api]')) return;
+    const link = document.createElement('link');
+    link.rel = 'preconnect';
+    link.href = ENDERECO_DA_API;
+    link.crossOrigin = 'anonymous';
+    link.dataset.api = '';
+    document.head.appendChild(link);
+  }, [ligado]);
 
   const refresh = useCallback(async () => {
     try {
@@ -46,7 +63,11 @@ export function AuthProvider({ children }) {
   // Marca para o "Ver o painel" das páginas do site, onde o login não liga (veja servicoDeLogin).
   useEffect(() => {
     if (status === 'in') servicoDeLogin.lembrarSessao(true);
-    else if (status === 'out') servicoDeLogin.lembrarSessao(false);
+    else if (status === 'out') {
+      servicoDeLogin.lembrarSessao(false);
+      // Sem sessão, nada do que a conta viu fica guardado na aba (lib/dados.js).
+      esquecerTudo();
+    }
   }, [status]);
 
   // Termos novos com o app aberto: o perfil recarregado leva o App para a tela de aceite.
@@ -64,6 +85,9 @@ export function AuthProvider({ children }) {
         }
         try {
           await servicoDeLogin.abrirSessao();
+          // Os dados da tela aberta (o painel, quase sempre) saem junto com o perfil, em vez de
+          // esperar o perfil, depois a casca e depois a tela.
+          preCarregarTela(caminhoAtual.current);
           await refresh();
         } catch (erro) {
           setStatus(semConexao(erro) ? 'offline' : 'out');
@@ -116,6 +140,7 @@ export function AuthProvider({ children }) {
       },
       async logout() {
         await servicoDeLogin.sair();
+        esquecerTudo();
         setUser(null);
         setStatus('out');
       },
