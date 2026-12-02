@@ -50,12 +50,19 @@ export function useApi(path, versao = 0) {
     [path]
   );
 
-  const data = (path ? guardado(path) : undefined) ?? iniciais[path] ?? null;
+  const doCaminho = (path ? guardado(path) : undefined) ?? iniciais[path] ?? null;
+  // Quando o caminho muda na mesma tela (busca e filtros de Lançamentos), o dado do caminho
+  // anterior fica na tela até o novo chegar, em vez do esqueleto de carregamento.
+  const ultimo = useRef(null);
+  useEffect(() => {
+    if (doCaminho) ultimo.current = doCaminho;
+  });
+  const data = doCaminho ?? ultimo.current;
   return {
     data,
-    // Com o dado na tela, uma conferência que falhou não troca a tela pelo erro.
-    error: data ? null : error,
-    loading: !data && (carregando || !error),
+    // Com o dado deste caminho na tela, uma conferência que falhou não troca a tela pelo erro.
+    error: doCaminho ? null : error,
+    loading: !doCaminho && (carregando || !error),
     reload,
     setData
   };

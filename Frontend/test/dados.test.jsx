@@ -110,6 +110,18 @@ describe('useApi com o cache', () => {
     expect(screen.getByText('livre: 3')).toBeInTheDocument();
   });
 
+  it('trocar o caminho na mesma tela (filtro) deixa o dado anterior até o novo chegar', async () => {
+    gravar('/lancamentos?q=', { livre: 1 });
+    const resposta = adiada();
+    vi.spyOn(api, 'get').mockReturnValue(resposta.promessa);
+    const { rerender } = render(<Tela caminho="/lancamentos?q=" />);
+    expect(screen.getByText('livre: 1')).toBeInTheDocument();
+    rerender(<Tela caminho="/lancamentos?q=pao" />);
+    expect(screen.getByText('livre: 1')).toBeInTheDocument();
+    await act(async () => resposta.resolver({ livre: 2 }));
+    expect(screen.getByText('livre: 2')).toBeInTheDocument();
+  });
+
   it('com o dado na tela, uma conferência que falha não troca a tela pelo erro', async () => {
     gravar('/dashboard', { livre: 10 });
     envelhecer();
