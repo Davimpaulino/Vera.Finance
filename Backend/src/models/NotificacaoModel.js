@@ -23,15 +23,17 @@ const caminhoDasVistas = uid => `usuarios/${uid}/perfil/notificacoesVistas`;
 
 export const NotificacaoModel = {
   async montar(ctx) {
-    const [notas, resumo, metas, familias, mercados, vistas, itensDaLista] = await Promise.all([
+    // Uma leva só de consultas em paralelo depois do perfil. As vistas vêm no próprio perfil de
+    // quem abre o sino (ctx.user), já lido pelo contexto.
+    const [notas, resumo, metas, familias, mercados, itensDaLista] = await Promise.all([
       NotaModel.pendentesVisiveis(ctx),
       CicloModel.resumo(ctx),
       MetaModel.listar(ctx.ownerUid),
       ctx.user.email ? FamiliaModel.listar() : [],
       MercadoModel.dentroDoRaio(ctx.owner.local?.raioKm || 5, ctx.owner.local),
-      banco.ler(caminhoDasVistas(ctx.uid)),
       ListaModel.listar(ctx.ownerUid)
     ]);
+    const vistas = ctx.user.notificacoesVistas;
     const lista = [];
 
     notas.forEach(nota =>

@@ -16,6 +16,8 @@ import {
   texto
 } from '../utils/validacao.js';
 import { round2 } from '../utils/money.js';
+import { banco } from '../config/banco.js';
+import { gerarId } from '../config/caminhos.js';
 
 // Cada item da lista é buscado no site de cada rede da região a cada resposta: o teto de itens e
 // o do tamanho do nome seguram quantas buscas uma lista sozinha pode pedir.
@@ -209,28 +211,39 @@ export const listaController = {
         : escolhidos && atual.divisao
           ? round2(atual.divisao.economia / 2)
           : 0;
+    // Os lançamentos e os itens comprados vão numa gravação só (antes, uma por lançamento e uma
+    // por item, uma depois da outra).
     const criados = [];
+    const caminhos = {};
+    const agora = new Date().toISOString();
     let primeiro = true;
     for (const [nome, valor] of Object.entries(porCategoria)) {
       const cat = cats.find(c => c.nome === nome) || cats.find(c => c.nome === 'Comida');
-      criados.push(
-        await LancamentoModel.criar(ctx.ownerUid, {
-          titulo: alvo.nome,
-          valor,
-          tipo: 'saida',
-          origem: 'lista',
-          categoriaId: cat ? cat.id : null,
-          categoriaNome: cat ? cat.nome : nome,
-          data: new Date().toISOString(),
-          quemId: user.uid,
-          quemNome: ctx.user.nome || 'Você',
-          economia: primeiro && economia > 0 ? economia : 0,
-          itens: comprados.map(i => i.nome)
-        })
-      );
+      const lancamento = {
+        titulo: alvo.nome,
+        valor,
+        tipo: 'saida',
+        origem: 'lista',
+        categoriaId: cat ? cat.id : null,
+        categoriaNome: cat ? cat.nome : nome,
+        data: agora,
+        quemId: user.uid,
+        quemNome: ctx.user.nome || 'Você',
+        economia: primeiro && economia > 0 ? economia : 0,
+        itens: comprados.map(i => i.nome),
+        criadoEm: agora
+      };
+      const id = gerarId();
+      caminhos[LancamentoModel.caminho(ctx.ownerUid, id)] = lancamento;
+      criados.push({ id, ...lancamento });
       primeiro = false;
     }
-    for (const i of comprados) await ListaModel.atualizar(ctx.ownerUid, i.id, { done: true });
+    for (const i of comprados) {
+      const item = ListaModel.caminho(ctx.ownerUid, i.id);
+      caminhos[`${item}/done`] = true;
+      caminhos[`${item}/atualizadoEm`] = agora;
+    }
+    await banco.atualizarVarios(caminhos);
     return { lancamentos: criados, lista: await montar(ctx) };
   }
 
