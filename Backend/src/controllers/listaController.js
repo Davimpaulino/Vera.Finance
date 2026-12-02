@@ -156,7 +156,8 @@ export const listaController = {
     if (body.done !== undefined) data.done = !!body.done;
     if (body.nome !== undefined) data.nome = nomeDoItem(body.nome);
     if (body.produto !== undefined) data.produto = produtoEscolhido(body.produto);
-    await ListaModel.atualizar(ctx.ownerUid, params.id, data);
+    // A resposta é a lista inteira, montada de novo: não precisa ler o item de volta.
+    await ListaModel.gravarCampos(ctx.ownerUid, params.id, data);
     return montar(ctx);
   },
 

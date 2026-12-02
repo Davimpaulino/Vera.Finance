@@ -3,6 +3,7 @@ import { CicloModel } from '../models/CicloModel.js';
 import { LancamentoModel, TIPOS, ORIGENS } from '../models/LancamentoModel.js';
 import { CategoriaModel } from '../models/CategoriaModel.js';
 import { materializarRecorrentes } from '../models/RecorrenteModel.js';
+import { painelEAvisos } from './dashboardController.js';
 import { HttpError, requireFields, toNumber } from '../utils/http.js';
 import { idValido, texto } from '../utils/validacao.js';
 import { normalize } from '../utils/text.js';
@@ -131,7 +132,8 @@ export const lancamentoController = {
       quemId: user.uid,
       quemNome: ctx.user.nome || 'Você'
     });
-    return { status: 201, body: lanc };
+    // Além do lançamento, o painel e o contador do sino já com ele (campos a mais na resposta).
+    return { status: 201, body: { ...lanc, ...(await painelEAvisos(ctx)) } };
   },
 
   async remove({ user, params }) {

@@ -46,11 +46,16 @@ export class ColecaoDoUsuario {
   }
 
   async atualizar(uid, id, dados) {
+    await this.gravarCampos(uid, id, dados);
+    return this.buscar(uid, id);
+  }
+
+  /** Como atualizar, sem ler o item de volta (quem chama lê junto com outras coisas). */
+  async gravarCampos(uid, id, dados) {
     await banco.atualizar(this.caminho(uid, id), {
       ...dados,
       atualizadoEm: new Date().toISOString()
     });
-    return this.buscar(uid, id);
   }
 
   async remover(uid, id) {

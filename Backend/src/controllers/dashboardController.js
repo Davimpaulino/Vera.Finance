@@ -5,6 +5,7 @@ import { NotaModel } from '../models/NotaModel.js';
 import { MercadoModel } from '../models/MercadoModel.js';
 import { ComparacaoModel } from '../models/ComparacaoModel.js';
 import { materializarRecorrentes } from '../models/RecorrenteModel.js';
+import { NotificacaoModel } from '../models/NotificacaoModel.js';
 import { apresentarMeta } from './metaController.js';
 import { sum } from '../utils/money.js';
 
@@ -71,6 +72,17 @@ export async function montarPainel(ctx) {
       aporteCiclo: sum(metasApresentadas, m => m.aporteCiclo)
     }
   };
+}
+
+/**
+ * O painel e o contador do sino, para a resposta das gravações que mudam o ciclo: a tela troca o
+ * painel e o número do sino na hora, sem pedir GET /dashboard e GET /notificacoes de novo.
+ * Os recorrentes vêm primeiro para os dois verem os mesmos lançamentos.
+ */
+export async function painelEAvisos(ctx) {
+  await materializarRecorrentes(ctx.owner, ctx.ownerUid);
+  const [painel, avisos] = await Promise.all([montarPainel(ctx), NotificacaoModel.montar(ctx)]);
+  return { painel, naoVistas: avisos.naoVistas };
 }
 
 export const dashboardController = {

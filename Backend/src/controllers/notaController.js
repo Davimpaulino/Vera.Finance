@@ -8,6 +8,7 @@ import { PrecoModel } from '../models/PrecoModel.js';
 import { PlanoModel } from '../models/PlanoModel.js';
 import { HttpError, requireFields, toNumber } from '../utils/http.js';
 import { idValido, texto } from '../utils/validacao.js';
+import { painelEAvisos } from './dashboardController.js';
 
 // Nota do espaço (do dono, no modo família) que esta pessoa pode ver e mexer.
 async function notaVisivel(ctx, id) {
@@ -92,7 +93,8 @@ export const notaController = {
       status: 'confirmada',
       lancamentoId: lanc.id
     });
-    return lanc;
+    // Como no novo gasto: o painel e o contador do sino já com o lançamento da nota.
+    return { ...lanc, ...(await painelEAvisos(ctx)) };
   },
 
   async descartar({ user, params }) {
