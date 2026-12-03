@@ -14,7 +14,12 @@
   height:100vh;
   width:248px;
   flex-shrink:0;
-  background:var(--surface-app);
+  /* Vidro denso (o nível da folha) sobre o fundo vivo; sólido com "Reduzir transparência"
+     (data-glass, css/base.css). O texto apagado vira --t2, como na barra e na folha. */
+  --text-muted:var(--t2);
+  background:rgb(var(--vidro-rgb) / var(--vidro-folha-a));
+  -webkit-backdrop-filter:var(--vidro-filtro-folha);
+  backdrop-filter:var(--vidro-filtro-folha);
   border-right:1px solid var(--border-hairline);
   display:flex;
   flex-direction:column;

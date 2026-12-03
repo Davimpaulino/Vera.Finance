@@ -56,7 +56,7 @@ export function SiteLayout({ children }) {
       <a href="#conteudo" className="vera-pular">
         Pular para o conteúdo
       </a>
-      <header className="site-header">
+      <header className="site-header" data-glass>
         <Brand size="lg" to="/" />
         <nav className="vera-only-desktop" aria-label="Principal">
           <div className="site-nav">

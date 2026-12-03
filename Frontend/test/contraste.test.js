@@ -261,6 +261,13 @@ for (const tema of ['papel', 'tinta']) {
       expect(falhas).toEqual([]);
     });
 
+    it('o aviso do plano no menu do app (lavado do acento sobre o vidro da folha)', () => {
+      const folha = fundosDoVidroPorCima(tema, numero(tema, '--vidro-folha-a'), '--vidro-filtro-folha');
+      const aviso = folha.map(f => sobre(t('--acento-lavado'), f));
+      expect(+pior(t('--acento-txt'), aviso).toFixed(2)).toBeGreaterThanOrEqual(TEXTO);
+      expect(+pior(t('--t2'), aviso).toFixed(2)).toBeGreaterThanOrEqual(TEXTO);
+    });
+
     it('texto do botão de vidro com o acento, com qualquer coisa por baixo', () => {
       const acento = t('--acento');
       const alfa = numero(tema, '--vidro-acento-a');
@@ -271,11 +278,20 @@ for (const tema of ['papel', 'tinta']) {
 }
 
 describe('o vidro troca o texto apagado por --t2 na barra e na folha', () => {
+  /** Os seletores das regras de `css` que trocam --text-muted por --t2. */
+  const comT2 = css =>
+    [...semComentarios(css).matchAll(/([^{}]*)\{[^}]*--text-muted:\s*var\(--t2\)/g)]
+      .map(m => m[1])
+      .join(',');
+
   it('vidro.css redefine --text-muted nos níveis que ficam por cima', () => {
-    const vidroCss = semComentarios(ler('vidro.css'));
-    const regra = vidroCss.match(/([^{}]*)\{[^}]*--text-muted:\s*var\(--t2\)/);
-    expect(regra).not.toBeNull();
-    expect(regra[1]).toContain('.vera-vidro--barra');
-    expect(regra[1]).toContain('.vera-vidro--folha');
+    const seletores = comT2(ler('vidro.css'));
+    expect(seletores).toContain('.vera-vidro--barra');
+    expect(seletores).toContain('.vera-vidro--folha');
+  });
+
+  it('a barra do topo e o menu do app também', () => {
+    expect(comT2(ler('grid.css'))).toContain('.vera-shell__top');
+    expect(comT2(ler('../components/app/css/app-shell.css'))).toContain('.app-aside');
   });
 });
