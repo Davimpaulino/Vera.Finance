@@ -1,1 +1,27 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Syne:wght@600;700;800&display=swap');
+/* Fontes servidas pelo próprio site (geradas por scripts/fontes.mjs, licença SIL OFL 1.1):
+   - Inter na interface e nos valores. font-display: swap: o texto aparece na hora na fonte
+     reserva, com as medidas ajustadas para a troca não empurrar a página, e nada espera a fonte;
+   - Syne só no logo. O arquivo tem só as letras de "vera.finance" (1,6 KB) e vai embutido no CSS
+     pelo Vite, então o logo já pinta na fonte certa. */
+@font-face{
+  font-family:'Inter';
+  font-style:normal;
+  font-weight:400 800;
+  font-display:swap;
+  src:url('../assets/fontes/inter.woff2') format('woff2')
+}
+@font-face{
+  font-family:'Inter Reserva';
+  src:local('Arial'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
+  size-adjust:107.4%;
+  ascent-override:90.2%;
+  descent-override:22.48%;
+  line-gap-override:0%
+}
+@font-face{
+  font-family:'Syne';
+  font-style:normal;
+  font-weight:700;
+  font-display:block;
+  src:url('../assets/fontes/syne-logo.woff2') format('woff2')
+}

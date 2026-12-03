@@ -7,9 +7,11 @@ body{
   margin:0;
   background:var(--surface-app);
   color:var(--text-1);
-  font-family:var(--font-sans);
+  font-family:var(--font-ui);
   font-size:var(--fs-body);
   line-height:var(--lh-normal);
+  /* Inter com o "a" de um andar e os algarismos abertos, como no protótipo aprovado. */
+  font-feature-settings:'cv11' 1, 'ss01' 1;
   -webkit-font-smoothing:antialiased
 }
 h1,
