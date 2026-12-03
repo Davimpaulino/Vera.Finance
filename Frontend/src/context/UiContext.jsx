@@ -10,39 +10,58 @@ import {
 import { Icon } from '../components/ds/index.js';
 
 const UiContext = createContext(null);
+// As mesmas chaves e cores que o trecho do <head> do index.html lê antes da primeira pintura.
 const KEY = 'vera.tema';
+const KEY_SEM_VIDRO = 'vera.semVidro';
+export const COR_DO_TEMA = { tinta: '#0B0C0F', papel: '#FAF7F2' };
 
-const lerTema = () => {
+const ler = chave => {
   try {
-    return localStorage.getItem(KEY) || 'tinta';
+    return localStorage.getItem(chave);
   } catch {
-    return 'tinta';
+    return null;
   }
 };
+const gravar = (chave, valor) => {
+  try {
+    localStorage.setItem(chave, valor);
+  } catch {
+    /* sem storage */
+  }
+};
+const lerTema = () => (ler(KEY) === 'papel' ? 'papel' : 'tinta');
 
-/** Superfície (tinta/papel), esconder valores e avisos rápidos. */
+/** Superfície (tinta/papel), reduzir transparência, esconder valores e avisos rápidos. */
 export function UiProvider({ children }) {
   const [theme, setThemeState] = useState(lerTema);
+  const [semVidro, setSemVidroState] = useState(() => ler(KEY_SEM_VIDRO) === '1');
   const [ocultar, setOcultar] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
   const timer = useRef(null);
 
   const setTheme = useCallback(t => {
     setThemeState(t);
-    try {
-      localStorage.setItem(KEY, t);
-    } catch {
-      /* sem storage */
-    }
+    gravar(KEY, t);
   }, []);
 
-  // A superfície fica no <html>: os tokens de cor (css/semantic.css) trocam junto com o fundo da página.
+  // "Reduzir transparência" fica só neste aparelho: é uma escolha de tela, como a superfície.
+  const setSemVidro = useCallback(ligado => {
+    setSemVidroState(Boolean(ligado));
+    gravar(KEY_SEM_VIDRO, ligado ? '1' : '0');
+  }, []);
+
+  // A superfície fica no <html>: os tokens de cor (css/brasa.css) trocam com o fundo da página.
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'papel' ? '#FAF8F5' : '#0C0E10');
+      ?.setAttribute('content', COR_DO_TEMA[theme] || COR_DO_TEMA.tinta);
   }, [theme]);
+
+  // Com a classe sem-vidro no <html>, todo vidro vira superfície sólida (css/vidro.css).
+  useEffect(() => {
+    document.documentElement.classList.toggle('sem-vidro', semVidro);
+  }, [semVidro]);
 
   const toast = useCallback((texto, tone = 'neutral') => {
     clearTimeout(timer.current);
@@ -51,8 +70,8 @@ export function UiProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ theme, setTheme, ocultar, setOcultar, toast }),
-    [theme, setTheme, ocultar, toast]
+    () => ({ theme, setTheme, semVidro, setSemVidro, ocultar, setOcultar, toast }),
+    [theme, setTheme, semVidro, setSemVidro, ocultar, toast]
   );
 
   return (
