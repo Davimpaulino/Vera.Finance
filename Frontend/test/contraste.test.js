@@ -269,3 +269,13 @@ for (const tema of ['papel', 'tinta']) {
     });
   });
 }
+
+describe('o vidro troca o texto apagado por --t2 na barra e na folha', () => {
+  it('vidro.css redefine --text-muted nos níveis que ficam por cima', () => {
+    const vidroCss = semComentarios(ler('vidro.css'));
+    const regra = vidroCss.match(/([^{}]*)\{[^}]*--text-muted:\s*var\(--t2\)/);
+    expect(regra).not.toBeNull();
+    expect(regra[1]).toContain('.vera-vidro--barra');
+    expect(regra[1]).toContain('.vera-vidro--folha');
+  });
+});
