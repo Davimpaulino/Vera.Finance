@@ -28,6 +28,8 @@ const sobDemanda = importar => lazy(importarTela(importar));
 const AppShell = sobDemanda(() => importarCasca().then(m => ({ default: m.AppShell })));
 const AceiteDosTermos = sobDemanda(() => import('./pages/auth/AceiteDosTermos.jsx'));
 const Onboarding = sobDemanda(() => import('./pages/auth/Onboarding.jsx'));
+// Catálogo do sistema de design: fora do menu e do Google, sem login (lib/paginas.js).
+const Catalogo = sobDemanda(() => import('./pages/dev/Catalogo.jsx'));
 // Cada tela do app num pedaço próprio (lib/telas.js, que o menu também usa para pré-carregar).
 const APP_PAGES = Object.fromEntries(
   Object.entries(TELAS).map(([caminho, tela]) => [caminho, sobDemanda(tela.importar)])
@@ -98,6 +100,13 @@ export default function App() {
   // Central de ajuda, blog e artigos (src/conteudo), num pedaço separado do JavaScript.
   // Artigo que não existe vai para a home.
   if (ehCaminhoDeConteudo(path)) return <PaginaDeConteudo caminho={path} />;
+
+  if (path === '/catalogo')
+    return (
+      <Suspense fallback={<Carregando />}>
+        <Catalogo />
+      </Suspense>
+    );
 
   // Endereço que não existe vai para a home sem esperar o login (que nem liga fora destas rotas).
   if (!precisaDeLogin(path)) return <Redirect to="/" />;
