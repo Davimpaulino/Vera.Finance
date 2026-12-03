@@ -32,11 +32,8 @@ a{
   text-decoration:none
 }
 a:hover{
-  color:var(--ambar-300);
+  color:var(--accent-hover);
   text-decoration:underline
-}
-[data-theme='papel'] a:hover{
-  color:var(--accent-hover)
 }
 .vera-pular{
   position:absolute;
