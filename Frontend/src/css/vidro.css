@@ -1,0 +1,241 @@
+/* Vidro (o "Liquid Glass" da vera). As cores e os filtros de cada nível vêm de brasa.css.
+   - .vera-vidro--barra: barras e menus que ficam por cima do conteúdo;
+   - .vera-vidro--folha: folhas e painéis maiores (mais denso);
+   - .vera-vidro--card: card sobre o fundo vivo, com o brilho que segue o ponteiro (--mx/--my);
+   - .vera-vidro--campo: campo e controle segmentado dentro de um card de vidro;
+   - .vera-vidro--acento: botão de vidro tingido com o acento.
+   Barra, folha e acento levam a borda especular (o fio claro no alto e escuro embaixo).
+   Volta a ser sólido com "Reduzir transparência" (classe sem-vidro no <html>, em Configurações),
+   com prefers-reduced-transparency, no alto contraste do Windows e onde não há backdrop-filter.
+   O contraste de cada nível no pior caso é conferido em test/contraste.test.js. */
+/* Sem peso (:where): a posição do próprio componente (sticky, fixed) vale mais que esta. */
+:where(.vera-vidro--barra, .vera-vidro--folha, .vera-vidro--acento){
+  position:relative
+}
+.vera-vidro--barra,
+.vera-vidro--folha,
+.vera-vidro--acento{
+  -webkit-backdrop-filter:var(--vidro-filtro-barra);
+  backdrop-filter:var(--vidro-filtro-barra);
+  box-shadow:inset 0 1px 0 var(--vidro-brilho), inset 0 0 0 0.5px var(--vidro-borda), inset 0 -1px 1px var(--vidro-escuro), var(--vidro-sombra)
+}
+/* Sobre vidro que fica por cima, o texto apagado não alcança 4,5:1 no pior caso: vira --t2. */
+.vera-vidro--barra,
+.vera-vidro--folha{
+  --text-muted:var(--t2);
+  color:var(--t1)
+}
+.vera-vidro--barra{
+  background:rgb(var(--vidro-rgb) / var(--vidro-barra-a))
+}
+.vera-vidro--folha{
+  background:rgb(var(--vidro-rgb) / var(--vidro-folha-a));
+  -webkit-backdrop-filter:var(--vidro-filtro-folha);
+  backdrop-filter:var(--vidro-filtro-folha)
+}
+.vera-vidro--acento{
+  background:rgb(var(--acento-rgb) / var(--vidro-acento-a));
+  color:var(--sobre-acento);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 0 0 0.5px rgb(255 255 255 / 0.3), inset 0 -2px 4px rgb(0 0 0 / 0.12), 0 10px 28px rgb(var(--acento-rgb) / 0.38), 0 1px 2px rgb(0 0 0 / 0.1)
+}
+/* Borda especular: um fio de 1px com degradê, recortado pela máscara para ficar só na borda. */
+.vera-vidro--barra::before,
+.vera-vidro--folha::before,
+.vera-vidro--acento::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  padding:1px;
+  pointer-events:none;
+  background:linear-gradient(160deg, var(--vidro-brilho), transparent 38%, transparent 62%, var(--vidro-borda));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)
+}
+.vera-vidro--card,
+.vera-vivo .vera-card:not(.vera-card--flat){
+  background:radial-gradient(240px circle at var(--mx, -400px) var(--my, -400px), var(--brilho-ponto), transparent 70%), rgb(var(--vidro-rgb) / var(--vidro-card-a));
+  -webkit-backdrop-filter:var(--vidro-filtro-card);
+  backdrop-filter:var(--vidro-filtro-card);
+  border-color:transparent;
+  box-shadow:var(--vidro-sombra-card)
+}
+.vera-vidro--campo{
+  background:var(--vidro-campo);
+  -webkit-backdrop-filter:var(--vidro-filtro-campo);
+  backdrop-filter:var(--vidro-filtro-campo);
+  box-shadow:var(--vidro-sombra-campo)
+}
+
+/* Fundo vivo (aurora): quatro manchas desfocadas que se movem devagar atrás do app. O elemento
+   que contém o fundo leva .vera-vivo (a casca do app e o catálogo). As manchas ficam nos cantos
+   e andam pouco, para no máximo duas se cruzarem (é o pior caso do teste de contraste). */
+.vera-vivo{
+  isolation:isolate
+}
+.vera-aurora{
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  overflow:hidden;
+  pointer-events:none
+}
+.vera-aurora i{
+  position:absolute;
+  border-radius:50%;
+  filter:blur(56px);
+  will-change:transform
+}
+.vera-aurora i:nth-child(1){
+  width:max(360px, 40vw);
+  height:max(360px, 40vw);
+  left:-14vw;
+  top:-18vh;
+  background:var(--aur-a);
+  animation:veraAurora1 19s ease-in-out infinite alternate
+}
+.vera-aurora i:nth-child(2){
+  width:max(300px, 30vw);
+  height:max(300px, 30vw);
+  right:-12vw;
+  top:8vh;
+  background:var(--aur-b);
+  animation:veraAurora2 23s ease-in-out infinite alternate
+}
+.vera-aurora i:nth-child(3){
+  width:max(340px, 36vw);
+  height:max(340px, 36vw);
+  left:-12vw;
+  bottom:-20vh;
+  background:var(--aur-c);
+  animation:veraAurora3 27s ease-in-out infinite alternate
+}
+.vera-aurora i:nth-child(4){
+  width:max(300px, 30vw);
+  height:max(300px, 30vw);
+  right:-12vw;
+  bottom:-14vh;
+  background:var(--aur-d);
+  animation:veraAurora4 21s ease-in-out infinite alternate
+}
+@keyframes veraAurora1{
+  to{
+    transform:translate(8vw, 6vh) scale(1.12)
+  }
+}
+@keyframes veraAurora2{
+  to{
+    transform:translate(-6vw, 8vh) scale(0.88)
+  }
+}
+@keyframes veraAurora3{
+  to{
+    transform:translate(9vw, -6vh) scale(1.1)
+  }
+}
+@keyframes veraAurora4{
+  to{
+    transform:translate(-7vw, -7vh) scale(1.14)
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  .vera-aurora i{
+    animation:none
+  }
+}
+
+/* Sólido: "Reduzir transparência" (sem-vidro no <html> ou num trecho), pedido do sistema,
+   navegador sem backdrop-filter e alto contraste do Windows. */
+:is(.sem-vidro .vera-vidro--barra, .sem-vidro .vera-vidro--folha, .sem-vidro.vera-vidro--barra, .sem-vidro.vera-vidro--folha){
+  background:var(--vidro-solido);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none
+}
+:is(.sem-vidro .vera-vidro--acento, .sem-vidro.vera-vidro--acento){
+  background:var(--acento);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none
+}
+:is(.sem-vidro .vera-vidro--card, .sem-vidro .vera-vivo .vera-card:not(.vera-card--flat), .vera-vivo.sem-vidro .vera-card:not(.vera-card--flat)){
+  background:var(--card);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  border-color:var(--linha);
+  box-shadow:var(--sombra-card)
+}
+:is(.sem-vidro .vera-vidro--campo, .sem-vidro.vera-vidro--campo){
+  background:var(--campo);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  box-shadow:none
+}
+:is(.sem-vidro .vera-aurora, .sem-vidro.vera-vivo > .vera-aurora){
+  opacity:0.35
+}
+@media (prefers-reduced-transparency:reduce){
+  .vera-vidro--barra,
+  .vera-vidro--folha{
+    background:var(--vidro-solido);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none
+  }
+  .vera-vidro--acento{
+    background:var(--acento);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none
+  }
+  .vera-vidro--card,
+  .vera-vivo .vera-card:not(.vera-card--flat){
+    background:var(--card);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+    border-color:var(--linha);
+    box-shadow:var(--sombra-card)
+  }
+  .vera-vidro--campo{
+    background:var(--campo);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+    box-shadow:none
+  }
+  .vera-aurora{
+    opacity:0.35
+  }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .vera-vidro--barra,
+  .vera-vidro--folha{
+    background:var(--vidro-solido)
+  }
+  .vera-vidro--acento{
+    background:var(--acento)
+  }
+  .vera-vidro--card,
+  .vera-vivo .vera-card:not(.vera-card--flat){
+    background:var(--card);
+    border-color:var(--linha);
+    box-shadow:var(--sombra-card)
+  }
+  .vera-vidro--campo{
+    background:var(--campo);
+    box-shadow:none
+  }
+}
+@media (forced-colors:active){
+  .vera-vidro--barra,
+  .vera-vidro--folha,
+  .vera-vidro--acento,
+  .vera-vidro--card,
+  .vera-vidro--campo,
+  .vera-vivo .vera-card{
+    background:Canvas;
+    color:CanvasText;
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+    border:1px solid CanvasText
+  }
+  .vera-aurora{
+    display:none
+  }
+}

@@ -1,7 +1,12 @@
 :root{
-  --font-display:'Syne', sans-serif;
-  --font-serif:'Fraunces', Georgia, serif;
-  --font-sans:'Plus Jakarta Sans', system-ui, sans-serif;
+  /* Inter na interface e nos valores; Syne só no logo (fonts.css). */
+  --font-ui:'Inter', 'Inter Reserva', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-marca:'Syne', var(--font-ui);
+  /* Nomes antigos: a Fraunces saiu (os números usam a Inter com algarismos tabulares) e os
+     títulos que eram em Syne passam para a Inter. */
+  --font-sans:var(--font-ui);
+  --font-serif:var(--font-ui);
+  --font-display:var(--font-ui);
   --fw-regular:400;
   --fw-medium:500;
   --fw-semibold:600;

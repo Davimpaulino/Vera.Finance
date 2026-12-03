@@ -45,6 +45,14 @@ export const PAGINAS = {
   ]
 };
 
+// Páginas internas: abrem pela casca do app (sem HTML pronto), ficam fora do sitemap e do Google.
+const PAGINAS_INTERNAS = {
+  '/catalogo': [
+    'Catálogo de componentes · vera.finance',
+    'As peças do sistema de design da vera nos temas tinta e papel.'
+  ]
+};
+
 // Páginas fixas que o build gera em HTML pronto (dist/<rota>/index.html). Os artigos entram
 // junto, pelo entry-server (ROTAS_PRE_RENDERIZADAS).
 export const ROTAS_PUBLICAS = Object.keys(PAGINAS);
@@ -93,9 +101,13 @@ export function registrarPaginasDeConteudo(artigos) {
  */
 export function metaDaPagina(caminho) {
   const artigo = ARTIGOS_REGISTRADOS.get(caminho);
-  const [titulo, descricao] = PAGINAS[caminho] || artigo || ['vera.finance', PAGINAS['/'][1]];
-  // Área logada não entra no Google.
-  const privada = caminho.startsWith('/app') || caminho.startsWith('/onboarding');
+  const [titulo, descricao] =
+    PAGINAS[caminho] || PAGINAS_INTERNAS[caminho] || artigo || ['vera.finance', PAGINAS['/'][1]];
+  // Área logada e páginas internas não entram no Google.
+  const privada =
+    caminho.startsWith('/app') ||
+    caminho.startsWith('/onboarding') ||
+    Object.hasOwn(PAGINAS_INTERNAS, caminho);
   return {
     titulo,
     descricao,

@@ -14,6 +14,7 @@ import { GastoModal } from './GastoModal.jsx';
 import { Notificacoes } from './Notificacoes.jsx';
 import { LerNota } from './LerNota.jsx';
 import { ConfirmarEmail } from './ConfirmarEmail.jsx';
+import { FundoVivo } from './FundoVivo.jsx';
 import { cx } from '../../lib/cx.js';
 import './css/app-shell.css';
 
@@ -179,16 +180,19 @@ export function AppShell({ children }) {
     <ShellContext.Provider
       value={{ abrirGasto, abrirLeitor, versao, recarregar, aposGravar, atualizarSino, ocultar }}
     >
-      <div className="app">
+      {/* vera-vivo: os cards ficam de vidro sobre o fundo vivo (css/vidro.css). */}
+      <div className="app vera-vivo">
         <a href="#conteudo" className="vera-pular">
           Pular para o conteúdo
         </a>
+        <FundoVivo />
         <div
           className={cx('app__scrim', mobile && drawer && 'app__scrim--open')}
           onClick={() => setDrawer(false)}
         />
         <aside
           aria-label="Menu do app"
+          data-glass
           className={cx(
             'app-aside',
             collapsed && 'app-aside--collapsed',
@@ -256,7 +260,7 @@ export function AppShell({ children }) {
         </aside>
 
         <div className="vera-shell__main">
-          <header className="vera-shell__top">
+          <header className="vera-shell__top" data-glass>
             <IconButton
               icon={mobile ? 'menu' : collapsed ? 'panel-left-open' : 'panel-left-close'}
               label={mobile ? 'Abrir menu' : collapsed ? 'Expandir menu' : 'Recolher menu'}

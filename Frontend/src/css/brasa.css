@@ -1,0 +1,240 @@
+/* Paleta Brasa (tema claro "papel" e escuro "tinta"), a do protótipo aprovado.
+   O tema vem do atributo data-theme no <html> (index.html põe o escolhido antes da primeira
+   pintura); sem o atributo, vale o do sistema (prefers-color-scheme). Os dois blocos escuros
+   precisam ser iguais: test/contraste.test.js confere isso e o contraste de cada par de cores.
+   Os nomes antigos (--surface-*, --text-*, --accent...) continuam valendo: são apelidos destes,
+   em semantic.css.
+   Um trecho da página também pode ter tema próprio (data-theme num elemento, como no catálogo). */
+:root,
+[data-theme='papel']{
+  /* Superfícies */
+  --app:#FAF7F2;
+  --afundado:#F1ECE4;
+  --card:#FFFFFF;
+  --campo:#F2EDE6;
+  --tecla:#ECE6DD;
+  --pairar:rgb(22 24 27 / 0.04);
+  --pressionar:rgb(22 24 27 / 0.07);
+  /* Texto */
+  --t1:#16181B;
+  --t2:#464B52;
+  --t3:#595E65;
+  --t-reserva:#80858C;
+  /* Acento (brasa) */
+  --acento:#C2410C;
+  --acento-hover:#A8380A;
+  --acento-vivo:#FF7A45;
+  --acento-txt:#A13509;
+  --sobre-acento:#FFFFFF;
+  --acento-rgb:194 65 12;
+  --acento-lavado:rgb(194 65 12 / 0.08);
+  --ponto-logo:#FF7A45;
+  /* Dados e estados: "tinta" para texto (4,5:1) e "-f" para preenchimento (3:1) */
+  --dado:#3F50C6;
+  --dado-lavado:rgb(63 80 198 / 0.08);
+  --ok:#0A6B3B;
+  --ok-f:#1FA463;
+  --ok-lavado:rgb(11 122 67 / 0.08);
+  --atn:#765500;
+  --atn-f:#B88000;
+  --atn-lavado:rgb(201 144 0 / 0.14);
+  --ruim:#9E1238;
+  --ruim-f:#C21843;
+  --ruim-lavado:rgb(158 18 56 / 0.09);
+  /* Linhas e sombras */
+  --linha:rgb(22 24 27 / 0.08);
+  --linha-2:rgb(22 24 27 / 0.14);
+  --linha-3:rgb(22 24 27 / 0.22);
+  --trilho:rgb(22 24 27 / 0.08);
+  --scrim:rgb(22 24 27 / 0.32);
+  --sombra-card:0 1px 2px rgb(22 24 27 / 0.04), 0 6px 18px rgb(22 24 27 / 0.05);
+  --e1:0 1px 4px rgb(22 24 27 / 0.08);
+  --e2:0 8px 24px rgb(22 24 27 / 0.1);
+  --e3:0 24px 60px rgb(22 24 27 / 0.12);
+  --e-sheet:0 -12px 40px rgb(22 24 27 / 0.14);
+  /* Categorias */
+  --cat-mercado:#107823;
+  --cat-restaurante:#974C00;
+  --cat-casa:#0465AF;
+  --cat-transporte:#0E6F81;
+  --cat-contas:#6B4CAE;
+  --cat-lazer:#9B3876;
+  --cat-saude:#A73447;
+  --cat-compras:#796006;
+  --cat-guardar:#037465;
+  /* Vidro: a cor de cada nível e o que o vidro faz com o fundo (vidro.css) */
+  --vidro-rgb:255 255 255;
+  --vidro-solido:#F6F2EC;
+  --vidro-barra-a:0.8;
+  --vidro-folha-a:0.88;
+  --vidro-card-a:0.62;
+  --vidro-acento-a:0.92;
+  --vidro-campo:rgb(255 255 255 / 0.46);
+  --vidro-filtro-barra:blur(20px) saturate(180%);
+  --vidro-filtro-folha:blur(32px) saturate(160%);
+  --vidro-filtro-card:blur(28px) saturate(160%);
+  --vidro-filtro-campo:blur(20px) saturate(150%);
+  --vidro-borda:rgb(255 255 255 / 0.8);
+  --vidro-brilho:rgb(255 255 255 / 0.95);
+  --vidro-escuro:rgb(22 24 27 / 0.07);
+  --vidro-sombra:0 1px 1px rgb(22 24 27 / 0.05), 0 10px 32px rgb(22 24 27 / 0.13);
+  --vidro-sombra-card:inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 0 0 0.5px rgb(255 255 255 / 0.75), inset 0 -1px 1px rgb(22 24 27 / 0.04), 0 1px 2px rgb(22 24 27 / 0.04), 0 12px 32px -6px rgb(22 24 27 / 0.1);
+  --vidro-sombra-campo:inset 0 1px 0 rgb(255 255 255 / 0.8), inset 0 0 0 0.5px rgb(22 24 27 / 0.06);
+  --brilho-ponto:rgb(255 255 255 / 0.62);
+  /* Fundo vivo (aurora): as quatro manchas */
+  --aur-a:rgb(255 122 69 / 0.46);
+  --aur-b:rgb(244 114 182 / 0.32);
+  --aur-c:rgb(99 102 241 / 0.24);
+  --aur-d:rgb(251 191 36 / 0.36);
+  color-scheme:light
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme='papel']){
+    --app:#0B0C0F;
+    --afundado:#07080A;
+    --card:#16181D;
+    --campo:#1D2027;
+    --tecla:#272B33;
+    --pairar:rgb(255 255 255 / 0.05);
+    --pressionar:rgb(255 255 255 / 0.09);
+    --t1:#F6F3EF;
+    --t2:#BEC2CA;
+    --t3:#A9AEB6;
+    --t-reserva:#7C818A;
+    --acento:#FF7A45;
+    --acento-hover:#FF9566;
+    --acento-vivo:#FF8F5E;
+    --acento-txt:#FF9A70;
+    --sobre-acento:#1A0B04;
+    --acento-rgb:255 122 69;
+    --acento-lavado:rgb(255 122 69 / 0.1);
+    --ponto-logo:#FF7A45;
+    --dado:#A6B4FF;
+    --dado-lavado:rgb(147 163 255 / 0.12);
+    --ok:#4FD89B;
+    --ok-f:#3CCB8A;
+    --ok-lavado:rgb(79 216 155 / 0.1);
+    --atn:#F5C04A;
+    --atn-f:#F5C04A;
+    --atn-lavado:rgb(245 192 74 / 0.1);
+    --ruim:#FF8FA3;
+    --ruim-f:#FF5C7A;
+    --ruim-lavado:rgb(255 92 122 / 0.08);
+    --linha:rgb(255 255 255 / 0.08);
+    --linha-2:rgb(255 255 255 / 0.14);
+    --linha-3:rgb(255 255 255 / 0.22);
+    --trilho:rgb(255 255 255 / 0.1);
+    --scrim:rgb(0 0 0 / 0.5);
+    --sombra-card:0 0 0 1px rgb(255 255 255 / 0.05);
+    --e1:0 1px 2px rgb(0 0 0 / 0.3);
+    --e2:0 8px 24px rgb(0 0 0 / 0.45);
+    --e3:0 24px 80px rgb(0 0 0 / 0.5);
+    --e-sheet:0 -12px 40px rgb(0 0 0 / 0.5);
+    --cat-mercado:#81D584;
+    --cat-restaurante:#FEA668;
+    --cat-casa:#89C3FF;
+    --cat-transporte:#0ED4F6;
+    --cat-contas:#C3B0FD;
+    --cat-lazer:#FD97D2;
+    --cat-saude:#FF9EA6;
+    --cat-compras:#E1B942;
+    --cat-guardar:#23DBC1;
+    --vidro-rgb:22 24 29;
+    --vidro-solido:#1E2128;
+    --vidro-barra-a:0.82;
+    --vidro-folha-a:0.88;
+    --vidro-card-a:0.62;
+    --vidro-acento-a:0.92;
+    --vidro-campo:rgb(255 255 255 / 0.05);
+    --vidro-filtro-barra:blur(20px) saturate(180%);
+    --vidro-filtro-folha:blur(32px) saturate(160%);
+    --vidro-filtro-card:blur(28px) saturate(160%);
+    --vidro-filtro-campo:blur(20px) saturate(150%);
+    --vidro-borda:rgb(255 255 255 / 0.14);
+    --vidro-brilho:rgb(255 255 255 / 0.26);
+    --vidro-escuro:rgb(0 0 0 / 0.4);
+    --vidro-sombra:0 1px 1px rgb(0 0 0 / 0.3), 0 12px 34px rgb(0 0 0 / 0.5);
+    --vidro-sombra-card:inset 0 1px 0 rgb(255 255 255 / 0.13), inset 0 0 0 0.5px rgb(255 255 255 / 0.09), 0 14px 34px -8px rgb(0 0 0 / 0.55);
+    --vidro-sombra-campo:inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 0.5px rgb(255 255 255 / 0.07);
+    --brilho-ponto:rgb(255 255 255 / 0.07);
+    --aur-a:rgb(255 122 69 / 0.3);
+    --aur-b:rgb(236 72 153 / 0.22);
+    --aur-c:rgb(99 102 241 / 0.28);
+    --aur-d:rgb(251 146 60 / 0.16);
+    color-scheme:dark
+  }
+}
+[data-theme='tinta']{
+  --app:#0B0C0F;
+  --afundado:#07080A;
+  --card:#16181D;
+  --campo:#1D2027;
+  --tecla:#272B33;
+  --pairar:rgb(255 255 255 / 0.05);
+  --pressionar:rgb(255 255 255 / 0.09);
+  --t1:#F6F3EF;
+  --t2:#BEC2CA;
+  --t3:#A9AEB6;
+  --t-reserva:#7C818A;
+  --acento:#FF7A45;
+  --acento-hover:#FF9566;
+  --acento-vivo:#FF8F5E;
+  --acento-txt:#FF9A70;
+  --sobre-acento:#1A0B04;
+  --acento-rgb:255 122 69;
+  --acento-lavado:rgb(255 122 69 / 0.1);
+  --ponto-logo:#FF7A45;
+  --dado:#A6B4FF;
+  --dado-lavado:rgb(147 163 255 / 0.12);
+  --ok:#4FD89B;
+  --ok-f:#3CCB8A;
+  --ok-lavado:rgb(79 216 155 / 0.1);
+  --atn:#F5C04A;
+  --atn-f:#F5C04A;
+  --atn-lavado:rgb(245 192 74 / 0.1);
+  --ruim:#FF8FA3;
+  --ruim-f:#FF5C7A;
+  --ruim-lavado:rgb(255 92 122 / 0.08);
+  --linha:rgb(255 255 255 / 0.08);
+  --linha-2:rgb(255 255 255 / 0.14);
+  --linha-3:rgb(255 255 255 / 0.22);
+  --trilho:rgb(255 255 255 / 0.1);
+  --scrim:rgb(0 0 0 / 0.5);
+  --sombra-card:0 0 0 1px rgb(255 255 255 / 0.05);
+  --e1:0 1px 2px rgb(0 0 0 / 0.3);
+  --e2:0 8px 24px rgb(0 0 0 / 0.45);
+  --e3:0 24px 80px rgb(0 0 0 / 0.5);
+  --e-sheet:0 -12px 40px rgb(0 0 0 / 0.5);
+  --cat-mercado:#81D584;
+  --cat-restaurante:#FEA668;
+  --cat-casa:#89C3FF;
+  --cat-transporte:#0ED4F6;
+  --cat-contas:#C3B0FD;
+  --cat-lazer:#FD97D2;
+  --cat-saude:#FF9EA6;
+  --cat-compras:#E1B942;
+  --cat-guardar:#23DBC1;
+  --vidro-rgb:22 24 29;
+  --vidro-solido:#1E2128;
+  --vidro-barra-a:0.82;
+  --vidro-folha-a:0.88;
+  --vidro-card-a:0.62;
+  --vidro-acento-a:0.92;
+  --vidro-campo:rgb(255 255 255 / 0.05);
+  --vidro-filtro-barra:blur(20px) saturate(180%);
+  --vidro-filtro-folha:blur(32px) saturate(160%);
+  --vidro-filtro-card:blur(28px) saturate(160%);
+  --vidro-filtro-campo:blur(20px) saturate(150%);
+  --vidro-borda:rgb(255 255 255 / 0.14);
+  --vidro-brilho:rgb(255 255 255 / 0.26);
+  --vidro-escuro:rgb(0 0 0 / 0.4);
+  --vidro-sombra:0 1px 1px rgb(0 0 0 / 0.3), 0 12px 34px rgb(0 0 0 / 0.5);
+  --vidro-sombra-card:inset 0 1px 0 rgb(255 255 255 / 0.13), inset 0 0 0 0.5px rgb(255 255 255 / 0.09), 0 14px 34px -8px rgb(0 0 0 / 0.55);
+  --vidro-sombra-campo:inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 0.5px rgb(255 255 255 / 0.07);
+  --brilho-ponto:rgb(255 255 255 / 0.07);
+  --aur-a:rgb(255 122 69 / 0.3);
+  --aur-b:rgb(236 72 153 / 0.22);
+  --aur-c:rgb(99 102 241 / 0.28);
+  --aur-d:rgb(251 146 60 / 0.16);
+  color-scheme:dark
+}

@@ -42,6 +42,14 @@ describe('páginas públicas', () => {
     expect(metaDaPagina('/onboarding').robots).toBe('noindex, nofollow');
   });
 
+  it('o catálogo de componentes tem título, fica fora da busca e não é pré-renderizado', () => {
+    const meta = metaDaPagina('/catalogo');
+    expect(meta.titulo).toBe('Catálogo de componentes · vera.finance');
+    expect(meta.robots).toBe('noindex, nofollow');
+    expect(ROTAS_PUBLICAS).not.toContain('/catalogo');
+    expect(caminhoPublico('/catalogo')).toBe('/catalogo');
+  });
+
   it('caminho desconhecido usa o título da marca e a descrição da home', () => {
     const meta = metaDaPagina('/nao-existe');
     expect(meta.titulo).toBe('vera.finance');

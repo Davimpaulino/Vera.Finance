@@ -14,6 +14,8 @@
   gap:var(--sp-4);
   padding:0 var(--gutter-lg);
   border-bottom:1px solid var(--border-hairline);
+  /* Barra de vidro: o conteúdo rola por baixo e o texto apagado vira --t2 (test/contraste.test.js). */
+  --text-muted:var(--t2);
   background:var(--glass-bg);
   backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-saturate))

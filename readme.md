@@ -114,7 +114,8 @@ Tudo abaixo existe no código deste repositório.
   desistir). A localização do aparelho é guardada arredondada (~100 m). O botão "Apagar
   localização" (ou o CEP salvo em branco), em Configurações › Mercado e localização, apaga o CEP, o
   ponto aproximado, a cidade, os mercados escolhidos e os alertas da lista; o raio de busca fica.
-- **Aparência**: superfície escura (tinta) ou clara (papel) e opção de esconder os valores.
+- **Aparência**: superfície escura (tinta) ou clara (papel), opção de esconder os valores e
+  "Reduzir transparência" (vidro sólido, só no aparelho).
 
 **Site**
 
@@ -221,7 +222,10 @@ flowchart LR
   e o texto da ajuda e do blog também vêm em pedaços separados (veja
   [Desempenho do site](#desempenho-do-site)).
 - **Design system** em `src/components/ds` (botões, campos, cartões, tabelas, ícones do Bootstrap
-  Icons) e tokens de cor, tipografia e espaço em `src/css`. Guia em [docs/marca.md](docs/marca.md).
+  Icons) e tokens de cor (paleta Brasa, `src/css/brasa.css`), vidro (`vidro.css`), tipografia (Inter
+  e Syne do próprio site) e espaço em `src/css`; molas das animações em `src/lib/mola.js`. Todas as
+  peças nos dois temas no catálogo, em `/catalogo` (fora do menu e do Google). Guia em
+  [docs/marca.md](docs/marca.md).
 - **Pré-renderização**: `npm run build` faz o build do Vite, um build SSR de
   `src/entry-server.jsx` e roda `scripts/prerender.mjs`, que grava o HTML pronto de cada página
   pública em `dist/<rota>/index.html` (títulos e descrições em `src/lib/paginas.js`) e a casca do
@@ -259,12 +263,13 @@ vera.finance/
 │   └── test/                     testes (node --test) e dados de apoio
 ├── Frontend/                     site e app (React 19 + Vite 7)
 │   ├── public/                   sw.js, manifest, ícones, robots.txt, sitemap.xml, llms.txt
-│   ├── scripts/                  pré-renderização, como o Render responde, ícones, IndexNow e SW de emergência
+│   ├── scripts/                  pré-renderização, como o Render responde, ícones, fontes, IndexNow e SW de emergência
 │   ├── src/
 │   │   ├── main.jsx              entrada no navegador (registra o service worker)
 │   │   ├── entry-server.jsx      entrada da pré-renderização
 │   │   ├── App.jsx               escolhe a página pelo caminho
 │   │   ├── pages/site, auth, app páginas públicas, de login e do app
+│   │   ├── pages/dev/            catálogo de componentes (/catalogo)
 │   │   ├── conteudo/             artigos da ajuda e do blog e o levantamento das cidades
 │   │   ├── components/ds/        design system
 │   │   ├── components/app, site  peças do app e do site
@@ -272,6 +277,7 @@ vera.finance/
 │   │   ├── lib/                  roteador, metadados das páginas, endereço do site, termos
 │   │   ├── context/, hooks/      login, tema e avisos
 │   │   ├── services/             chamadas da API e Firebase
+│   │   ├── assets/fontes/        Inter e Syne só com os caracteres do português (npm run fontes)
 │   │   └── assets/landing/       telas de celular da landing (ilustrativas)
 │   ├── test/                     testes de unidade (Vitest)
 │   ├── e2e/                      testes de ponta a ponta (Playwright)
@@ -599,6 +605,7 @@ Nenhum arquivo tem o endereço escrito à mão; sem as variáveis, vale o padrã
 | `Frontend/public/robots.txt` | a linha `Sitemap:` | idem |
 | `Frontend/public/llms.txt` | os links das páginas | idem |
 | páginas pré-renderizadas (`dist/<rota>/index.html`) | canonical, `og:url` e JSON-LD de cada página, com a barra no fim | `urlDaPagina()` de `src/lib/paginas.js` (que usa `urlDoSite()` de `src/lib/site.js`), usada pelas páginas e por `src/conteudo/` |
+| `Frontend/scripts/fontes.mjs` | `npm run fontes` | Gera `src/assets/fontes/` (Inter e Syne) a partir dos pacotes `@fontsource-variable`, só com os caracteres que a interface usa. O teste `test/fontes.test.js` confere que os arquivos do repositório são os que o script gera. | Ao atualizar os pacotes das fontes ou precisar de um caractere novo (em `TEXTO_DA_INTERFACE`). Depois, faça o commit dos arquivos. |
 | `Frontend/scripts/indexnow.mjs` | as URLs enviadas aos buscadores | argumento, `VITE_SITE_URL` ou o padrão |
 | `Backend/src/config/site.js` | links dos e-mails e o user-agent do robô de coleta | `SITE_URL` |
 
@@ -1409,6 +1416,7 @@ e no `npm run test:pg`, onde também confere as consultas SQL que saem pelo driv
 
 - `localStorage`:
   - `vera.tema`: a superfície (tinta ou papel);
+  - `vera.semVidro`: "1" com "Reduzir transparência" ligado (Configurações › Aparência);
   - `vera.token`: a sessão, só nas contas do login próprio. Com "Manter conectado" desmarcado, vai
     para o `sessionStorage`;
   - `vera.sessao`: "1" enquanto há sessão aberta. Serve para o "Ver o painel" das páginas do site,

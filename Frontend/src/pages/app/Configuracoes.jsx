@@ -138,7 +138,7 @@ function TrocarSenha({ onClose }) {
 
 export default function Configuracoes() {
   const { user, setUser, logout } = useAuth();
-  const { theme, setTheme, ocultar, setOcultar, toast } = useUi();
+  const { theme, setTheme, semVidro, setSemVidro, ocultar, setOcultar, toast } = useUi();
   const { navigate } = useRouter();
   const [nome, setNome] = useState(user.nome || '');
   const [renda, setRenda] = useState(moneyField(user.ciclo?.rendaFixa || 0));
@@ -469,6 +469,13 @@ export default function Configuracoes() {
             description="Os valores viram pontos até você desligar. Útil quando alguém olha a tela junto."
           >
             Esconder valores
+          </Switch>
+          <Switch
+            checked={semVidro}
+            onChange={() => setSemVidro(!semVidro)}
+            description="Menus e cards ficam sólidos, sem o vidro e com o fundo mais calmo. Vale só neste aparelho."
+          >
+            Reduzir transparência
           </Switch>
         </Card>
       </div>

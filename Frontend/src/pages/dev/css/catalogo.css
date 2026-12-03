@@ -1,0 +1,339 @@
+/* Catálogo de componentes (/catalogo). O fundo é o do tema da página (data-theme próprio), com o
+   fundo vivo por cima; os textos soltos sobre a aurora usam --t1, e o resto fica em cards. */
+.catalogo{
+  min-height:100vh;
+  background:var(--app);
+  color:var(--t1);
+  font-family:var(--font-ui)
+}
+.catalogo__topo{
+  position:sticky;
+  top:0;
+  z-index:20;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:12px 20px;
+  padding:12px var(--gutter-md);
+  border-bottom:1px solid var(--linha)
+}
+.catalogo__marca{
+  font-weight:600;
+  color:var(--text-muted)
+}
+.catalogo__controles{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:12px 20px;
+  margin-left:auto
+}
+.catalogo__corpo{
+  max-width:1120px;
+  margin:0 auto;
+  padding:var(--sp-8) var(--gutter-md) var(--sp-22);
+  display:flex;
+  flex-direction:column;
+  gap:40px
+}
+.catalogo__abertura{
+  display:flex;
+  flex-direction:column;
+  gap:8px
+}
+.catalogo__h1{
+  margin:0;
+  font-size:var(--fs-display-sm);
+  font-weight:750;
+  letter-spacing:var(--ls-tight);
+  line-height:var(--lh-snug)
+}
+.catalogo__lead{
+  margin:0;
+  max-width:60ch;
+  font-size:var(--fs-lead);
+  line-height:var(--lh-normal)
+}
+.catalogo__secao{
+  display:flex;
+  flex-direction:column;
+  gap:14px
+}
+.catalogo__h2{
+  margin:0;
+  font-size:var(--fs-title-sm);
+  font-weight:700;
+  letter-spacing:var(--ls-tight)
+}
+.catalogo__h3{
+  margin:0 0 10px;
+  font-size:var(--fs-meta);
+  font-weight:650;
+  color:var(--t1)
+}
+.catalogo__apoio{
+  margin:0;
+  font-size:var(--fs-meta);
+  color:var(--text-muted)
+}
+
+/* Cores */
+.catalogo__cores{
+  display:flex;
+  flex-direction:column;
+  gap:22px
+}
+.catalogo__amostras{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));
+  gap:12px;
+  margin:0;
+  padding:0;
+  list-style:none
+}
+.catalogo__amostra{
+  display:grid;
+  grid-template-columns:36px minmax(0, 1fr);
+  column-gap:10px;
+  align-items:center
+}
+.catalogo__cor{
+  grid-row:span 2;
+  width:36px;
+  height:36px;
+  border-radius:10px;
+  box-shadow:inset 0 0 0 1px var(--linha-2)
+}
+.catalogo__nome{
+  font-size:var(--fs-meta);
+  font-weight:600
+}
+.catalogo__valor{
+  font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size:var(--fs-caption);
+  color:var(--t2);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+
+/* Tipografia */
+.catalogo__tipo{
+  display:flex;
+  flex-direction:column;
+  gap:4px
+}
+.catalogo__tipo-nome{
+  font-size:var(--fs-caption);
+  color:var(--t2)
+}
+.catalogo__tipo-exemplo{
+  font-weight:600;
+  letter-spacing:var(--ls-tight);
+  line-height:var(--lh-snug)
+}
+.catalogo__numeros{
+  display:flex;
+  flex-direction:column;
+  font-size:var(--fs-title);
+  font-weight:700;
+  letter-spacing:var(--ls-tight)
+}
+
+/* Vidro */
+.catalogo__vidros{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));
+  gap:20px;
+  align-items:start
+}
+.catalogo__barra{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 8px;
+  border-radius:999px
+}
+.catalogo__barra-titulo{
+  font-weight:700
+}
+.catalogo__barra-apoio{
+  margin-right:auto;
+  font-size:var(--fs-meta);
+  color:var(--text-muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis
+}
+.catalogo__campo{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  height:44px;
+  padding:0 14px;
+  border-radius:12px;
+  color:var(--t2)
+}
+.catalogo__campo:focus-within{
+  outline:2px solid var(--acento);
+  outline-offset:2px
+}
+.catalogo__campo input{
+  flex:1;
+  min-width:0;
+  border:0;
+  outline:0;
+  background:transparent;
+  font:inherit;
+  color:var(--t1)
+}
+.catalogo__campo input::placeholder{
+  color:var(--t2)
+}
+.catalogo__acento{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  height:50px;
+  padding:0 22px;
+  border:0;
+  border-radius:999px;
+  font:inherit;
+  font-size:var(--fs-body-lg);
+  font-weight:650;
+  cursor:pointer
+}
+
+/* Botões, campos e cards */
+.catalogo__linha{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px
+}
+.catalogo__grade{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));
+  gap:16px
+}
+.catalogo__cards{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));
+  gap:16px;
+  align-items:start
+}
+
+/* Folha */
+.catalogo__folha{
+  max-width:420px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:8px 20px 22px;
+  border-radius:32px
+}
+.catalogo__alca{
+  width:40px;
+  height:5px;
+  margin:0 auto 4px;
+  border-radius:3px;
+  background:var(--linha-3)
+}
+.catalogo__folha-cab{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px
+}
+.catalogo__folha-titulo{
+  margin:0;
+  font-size:var(--fs-lead);
+  font-weight:700;
+  letter-spacing:-0.015em
+}
+
+/* Aviso com "Desfazer" */
+.catalogo__aviso{
+  align-self:flex-start;
+  display:inline-flex;
+  align-items:center;
+  gap:12px;
+  padding:8px 8px 8px 12px;
+  border-radius:999px;
+  font-weight:620
+}
+.catalogo__aviso-icone{
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:var(--ok-f);
+  color:#FFFFFF
+}
+.catalogo__desfazer{
+  height:34px;
+  padding:0 14px;
+  border:0;
+  border-radius:999px;
+  background:var(--acento-lavado);
+  color:var(--acento-txt);
+  font:inherit;
+  font-weight:680;
+  cursor:pointer
+}
+
+/* Molas */
+.catalogo__molas{
+  display:grid;
+  gap:12px
+}
+.catalogo__mola{
+  display:grid;
+  grid-template-columns:170px minmax(0, 1fr) 64px;
+  align-items:center;
+  gap:12px
+}
+.catalogo__mola-nome{
+  font-weight:650
+}
+.catalogo__mola-conta{
+  font-size:var(--fs-caption);
+  font-weight:500;
+  color:var(--t2);
+  font-variant-numeric:tabular-nums
+}
+.catalogo__trilho{
+  position:relative;
+  display:block;
+  height:28px;
+  border-radius:999px;
+  background:var(--trilho)
+}
+.catalogo__bola{
+  position:absolute;
+  top:2px;
+  left:0;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:var(--acento);
+  box-shadow:0 2px 8px rgb(var(--acento-rgb) / 0.35)
+}
+@media (max-width:767px){
+  .catalogo__topo{
+    padding:10px var(--gutter-sm)
+  }
+  .catalogo__corpo{
+    padding:var(--sp-6) var(--gutter-sm) var(--sp-12)
+  }
+  .catalogo__controles{
+    margin-left:0
+  }
+  .catalogo__mola{
+    grid-template-columns:minmax(0, 1fr) 64px
+  }
+  .catalogo__mola-nome{
+    grid-column:1 / -1
+  }
+}

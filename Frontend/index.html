@@ -1,9 +1,33 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="tinta">
+<html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0C0E10" />
+    <meta name="theme-color" content="#0B0C0F" />
+    <!-- Superfície (tinta ou papel) e "Reduzir transparência" antes da primeira pintura, para a
+         página não piscar no tema errado. São as chaves que src/context/UiContext.jsx grava; sem
+         escolha, fica a tinta. Sem JavaScript, o <html> fica sem data-theme e vale o tema do
+         sistema (css/brasa.css). O teste test/tema-sem-piscar.test.js roda este trecho. -->
+    <script>
+      (function () {
+        var raiz = document.documentElement;
+        var tema = 'tinta';
+        var semVidro = false;
+        try {
+          tema = localStorage.getItem('vera.tema') === 'papel' ? 'papel' : 'tinta';
+          semVidro = localStorage.getItem('vera.semVidro') === '1';
+        } catch (e) {
+          /* sem storage: fica a tinta */
+        }
+        raiz.setAttribute('data-theme', tema);
+        if (semVidro) raiz.classList.add('sem-vidro');
+        var cor = document.querySelector('meta[name="theme-color"]');
+        if (cor) cor.setAttribute('content', tema === 'papel' ? '#FAF7F2' : '#0B0C0F');
+      })();
+    </script>
+    <!-- A Inter (texto e valores) começa a baixar junto com o HTML; ela troca a reserva sem
+         bloquear (font-display: swap em css/fonts.css). -->
+    <link rel="preload" href="/src/assets/fontes/inter.woff2" as="font" type="font/woff2" crossorigin />
     <title>vera.finance · controle de gastos e comparador de preços de supermercado</title>
     <meta
       name="description"
